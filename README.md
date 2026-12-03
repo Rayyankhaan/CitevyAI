@@ -1,52 +1,172 @@
-# RankPilot AI
+# 🚀 RankPilot AI
 
 **Be Found. Be Recommended. Grow Everywhere.**
 
-RankPilot AI is a search-growth platform for businesses seeking to improve visibility across traditional search engines and AI-powered discovery experiences. The repository contains a Next.js application with API modules for crawling, SEO/AEO/GEO analysis, AI visibility, content workflows, agency operations, and controlled optimization automation.
+RankPilot AI is an autonomous search-growth platform designed to help businesses improve their visibility across Google Search and AI-powered discovery experiences. It brings technical SEO, Answer Engine Optimization (AEO), Generative Engine Optimization (GEO), AI visibility analysis, content workflows, and guarded optimization automation into one platform.
 
-## Capabilities
+---
 
-- Website crawl jobs, page inventories, technical findings, and crawler audits.
-- SEO, answer-engine optimization (AEO), generative-engine optimization (GEO), and AI visibility workflows.
-- AI prompt management, citation data, recommendations, and content generation.
-- Agency client management and bulk audits.
-- Autopilot planning, safety checks, approvals, execution, verification, and rollback endpoints.
-- Billing, payment webhooks, developer keys, Google integration, and integration health routes.
+## ✨ Features
 
-Availability of external integrations depends on valid credentials, database setup, and deployment configuration.
+- **Website Crawling & Audits** — Run crawl jobs, build page inventories, and inspect technical findings.
+- **SEO Analysis** — Organize technical search findings and optimization opportunities.
+- **AEO & GEO Workflows** — Support answer-engine and generative-engine visibility analysis.
+- **AI Visibility** — Work with AI prompts, citation data, recommendations, and content workflows.
+- **Content Assistance** — Generate and manage search-focused content recommendations.
+- **Agency Operations** — Manage client workflows and bulk audit operations.
+- **Autopilot Workflows** — Plan optimizations with safety checks, approvals, execution, verification, and rollback endpoints.
+- **Billing & Developer Access** — Includes billing, payment webhook, and developer-key API modules.
+- **External Integrations** — Google integration and integration-health routes are included; availability depends on configuration and credentials.
 
-## Technology
+> External services and production workflows require the appropriate database, credentials, permissions, and deployment configuration.
 
-Next.js App Router, React, TypeScript, Supabase, Google GenAI SDK, Zod, Vitest, and Tailwind CSS.
+---
 
-## Getting started
+## 🧰 Tech Stack
 
-1. Install a compatible Node.js version.
-2. Run npm install.
-3. Copy .env.example to .env.local and configure required services.
-4. Run npm run dev and open http://localhost:3000.
+- **Framework:** Next.js 16 (App Router)
+- **UI:** React 19
+- **Language:** TypeScript
+- **Database & Authentication:** Supabase
+- **AI Integration:** Google GenAI SDK
+- **Validation:** Zod
+- **Testing:** Vitest
+- **Styling:** Tailwind CSS 4
+- **Motion & Icons:** Motion and Lucide React
 
-## Commands
+---
 
-- npm run dev — development server
-- npm run build — production build
-- npm start — production server
-- npm run lint — TypeScript checks
-- npm test — Vitest suite
+## 📁 Project Structure
 
-## Repository layout
+```
+RankPilot-AI/
+├── app/
+│   └── api/
+│       ├── crawl/           # Crawl jobs, pages, and findings
+│       ├── ai/              # AI workflows
+│       ├── aeo/             # Answer Engine Optimization
+│       ├── geo/             # Generative Engine Optimization
+│       ├── aio/             # AI visibility workflows
+│       ├── autopilot/       # Guarded optimization workflows
+│       ├── agency/          # Agency client operations
+│       └── billing/         # Billing and webhook handlers
+├── .env.example             # Environment variable template
+├── package.json
+└── ...
+```
 
-- app/api/crawl — crawl jobs, pages, and findings
-- app/api/ai, app/api/aeo, app/api/geo, app/api/aio — AI and search visibility
-- app/api/autopilot — guarded optimization workflows
-- app/api/agency — agency client operations
-- app/api/billing — billing and webhook handlers
-- .env.example — environment variable template
+---
 
-## Security
+## ⚙️ Installation & Setup
 
-Treat crawl targets as untrusted input and preserve SSRF protections. Keep credentials server-side, enforce authorization for tenant and billing operations, and retain approval and rollback safeguards for automated changes. Never commit production secrets or customer data.
+### Prerequisites
 
-## Development checks
+- Node.js compatible with the installed Next.js version
+- npm
+- Supabase project and credentials
+- Google GenAI credentials for AI-powered features
+- Any additional credentials required by enabled integrations
 
-Run npm run lint, npm test, and npm run build before submitting changes.
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Rayyankhaan/RankPilot-AI.git
+cd RankPilot-AI
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in the required values for Supabase, Google AI, and any external integrations you enable. Never commit populated environment files or production secrets.
+
+### 4. Run the development server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## 🛠️ Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm start` | Start the production server |
+| `npm run lint` | Run TypeScript checks |
+| `npm test` | Run the Vitest test suite |
+| `npm run clean` | Remove generated build artifacts |
+
+---
+
+## 🧭 Core Platform Areas
+
+| Area | Purpose |
+|---|---|
+| Crawl | Website crawl jobs, page inventories, and technical findings |
+| SEO / AEO / GEO / AIO | Search and AI discovery visibility workflows |
+| Autopilot | Controlled optimization planning and execution endpoints |
+| Agency | Client management and bulk audit operations |
+| Billing | Billing and payment webhook handling |
+| Integrations | Google integration and integration health |
+
+---
+
+## 🌐 Deployment
+
+RankPilot AI is built with Next.js and can be deployed to a compatible hosting platform such as Vercel.
+
+1. Push the repository to GitHub.
+2. Import it into your hosting provider.
+3. Add the required environment variables in the deployment dashboard.
+4. Confirm Supabase policies, database configuration, and external integration credentials.
+5. Deploy and run production smoke tests for the enabled modules.
+
+Do not assume an integration is live until its credentials, permissions, callbacks, and production configuration have been verified.
+
+---
+
+## 🔐 Security
+
+- Keep API keys and service-role credentials server-side.
+- Enforce authentication and authorization for tenant, agency, and billing operations.
+- Treat all crawl targets and fetched website content as untrusted input.
+- Preserve SSRF protections in the crawler.
+- Keep approval, verification, and rollback safeguards for automated changes.
+- Verify payment webhook signatures and never commit customer data or secrets.
+
+---
+
+## 🧪 Development Checks
+
+Before submitting changes, run:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+---
+
+## 🤝 Contributing
+
+Contributions and feedback are welcome. Open an issue to discuss substantial changes, report bugs, or suggest new search-growth workflows.
+
+---
+
+Built for businesses that want to be discovered in search and recommended by AI.
