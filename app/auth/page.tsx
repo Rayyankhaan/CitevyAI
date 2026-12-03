@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthView } from '@/src/components/AuthView';
 import { getAuthenticatedServerUser } from '@/src/lib/supabase/server';
 import type { PlanTierId } from '@/src/types/rankpilot';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Sign In',
+  description: 'Sign in or create your Citevy AI workspace.',
+};
 
 const VALID_PLANS = new Set<PlanTierId>(['free', 'starter', 'growth', 'agency', 'business-pro']);
 

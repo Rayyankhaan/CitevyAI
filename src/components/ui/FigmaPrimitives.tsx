@@ -185,24 +185,8 @@ export const FigmaIcon: React.FC<{
   );
 };
 
-export const BrandLogo: React.FC<{ compact?: boolean; size?: 'sm' | 'md' | 'lg' }> = ({
-  compact = false,
-  size = 'md',
-}) => {
-  const boxSize = size === 'sm' ? 'w-6 h-6 rounded-[7px]' : size === 'lg' ? 'w-12 h-12 rounded-[14px]' : 'w-7 h-7 rounded-[8px]';
-  return (
-    <div className="flex items-center gap-2.5 whitespace-nowrap select-none">
-      <span className={`rp-logo-mark ${boxSize}`}>
-        <span />
-      </span>
-      {!compact && (
-        <strong className="text-[15px] font-semibold tracking-[-0.03em] text-[var(--text)]">
-          RankPilot <em className="not-italic text-[#7b98ff] font-semibold">AI</em>
-        </strong>
-      )}
-    </div>
-  );
-};
+export { BrandLogo } from '../BrandLogo';
+export type { BrandLogoProps, BrandLogoVariant } from '../BrandLogo';
 
 export const ScoreRing: React.FC<{
   value: number;

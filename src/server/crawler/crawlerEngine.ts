@@ -1,3 +1,4 @@
+import { BRAND } from '@/src/config/brand';
 import { auditAiCrawlers, AiCrawlerAuditItem } from './aiCrawlerAuditor';
 import { ExtractedHtmlData, extractHtmlSignals } from './htmlExtractor';
 import { evaluateRobotsForPath, ParsedRobotsTxt, parseRobotsTxt } from './robotsParser';
@@ -97,7 +98,7 @@ export const DEFAULT_CRAWL_CONFIG: CrawlConfig = {
   maxDepth: 3,
   concurrency: 3,
   timeoutMs: 8000,
-  userAgent: 'RankPilotBot/1.0 (+https://rankpilot.ai/crawler)',
+  userAgent: BRAND.crawlerUserAgent,
   respectRobotsTxt: true,
   checkExternalLinks: true,
 };

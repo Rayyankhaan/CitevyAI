@@ -26,8 +26,8 @@ Sitemap: https://example.com/sitemap.xml
 
     expect(parsed.found).toBe(true);
     expect(parsed.sitemaps).toEqual(['https://example.com/sitemap.xml']);
-    expect(evaluateRobotsForPath(parsed, 'RankPilotBot', '/private/secret').allowed).toBe(false);
-    expect(evaluateRobotsForPath(parsed, 'RankPilotBot', '/private/public-faq').allowed).toBe(true);
+    expect(evaluateRobotsForPath(parsed, 'CitevyBot', '/private/secret').allowed).toBe(false);
+    expect(evaluateRobotsForPath(parsed, 'CitevyBot', '/private/public-faq').allowed).toBe(true);
     expect(evaluateRobotsForPath(parsed, 'GPTBot', '/').allowed).toBe(false);
     expect(evaluateRobotsForPath(parsed, 'OAI-SearchBot', '/').allowed).toBe(true);
   });

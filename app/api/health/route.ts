@@ -8,7 +8,7 @@ export async function GET() {
   return NextResponse.json(
     {
       status: 'ok',
-      service: 'rankpilot-ai',
+      service: 'citevy-ai',
       phase: 'phase-1-foundation',
       timestamp: new Date().toISOString(),
       environment: diagnostics,

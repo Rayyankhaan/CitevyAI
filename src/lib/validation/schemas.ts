@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BRAND } from '@/src/config/brand';
 
 const BLOCKED_HOSTNAMES = new Set([
   'localhost',
@@ -80,7 +81,7 @@ export const startCrawlSchema = z.object({
     .min(3)
     .max(180)
     .optional()
-    .default('RankPilotBot/1.0 (+https://rankpilot.ai/crawler)'),
+    .default(BRAND.crawlerUserAgent),
   respectRobotsTxt: z.boolean().optional().default(true),
   checkExternalLinks: z.boolean().optional().default(true),
 });
@@ -434,6 +435,104 @@ export const updateSeoCheckpointSchema = z.object({
   googleUpdateDetected: z.boolean().optional().default(false),
   note: z.string().trim().max(600).optional(),
 });
+
+// ============================================================================
+// PHASE 4: AUTONOMOUS AUTOPILOT ENGINE & INTEGRATIONS SCHEMAS
+// ============================================================================
+
+export const autopilotActionTypeEnum = z.enum([
+  'seo_metadata',
+  'title_description',
+  'canonical_change',
+  'robots_directive',
+  'json_ld_schema',
+  'faq_content_update',
+  'internal_linking',
+  'cms_content_update',
+  'landing_page_copy',
+]);
+
+export const autopilotPlanRequestSchema = z.object({
+  websiteId: z.string().uuid(),
+  maxActions: z.coerce.number().int().min(1).max(25).optional().default(12),
+  includeSources: z
+    .array(z.enum(['seo_findings', 'recommendations', 'seo_page_maps', 'landing_audits', 'content_drafts', 'aeo_opportunities', 'crawler_policies']))
+    .optional(),
+});
+
+export const createAutoPilotActionSchema = z.object({
+  websiteId: z.string().uuid(),
+  actionType: autopilotActionTypeEnum,
+  title: z.string().trim().min(4).max(180),
+  inspectorTitle: z.string().trim().min(4).max(200).optional(),
+  description: z.string().trim().min(6).max(1200),
+  category: z.string().trim().min(2).max(80).optional().default('Technical SEO'),
+  impact: z.enum(['High Impact', 'Medium Impact', 'Low Impact']).optional().default('Medium Impact'),
+  confidence: z.coerce.number().int().min(0).max(100).optional().default(82),
+  targetUrl: z.string().trim().min(1).max(500),
+  adapterProvider: z
+    .enum(['wordpress', 'shopify', 'webflow', 'webhook', 'custom_cms', 'manual_preview'])
+    .optional()
+    .default('manual_preview'),
+  evidence: z.array(z.string().trim().min(2).max(400)).min(1).max(12),
+  previousSnapshot: z.record(z.string(), z.unknown()).nullable().optional(),
+  proposedPayload: z.record(z.string(), z.unknown()),
+  diffLines: z.array(z.string().max(600)).max(60).optional(),
+  initialState: z.enum(['DISCOVERED', 'PLANNED', 'AWAITING_APPROVAL']).optional().default('AWAITING_APPROVAL'),
+  idempotencyKey: z.string().trim().min(6).max(120).optional(),
+  expiresInDays: z.coerce.number().int().min(1).max(90).optional().default(14),
+});
+
+export const approveAutoPilotActionSchema = z.object({
+  decision: z.enum(['approve', 'reject', 'cancel', 'request_approval']),
+  reason: z.string().trim().max(500).optional(),
+  expectedChangeHash: z.string().trim().min(16).max(128).optional(),
+});
+
+export const executeAutoPilotActionSchema = z.object({
+  idempotencyKey: z.string().trim().min(8).max(128),
+  expectedChangeHash: z.string().trim().min(16).max(128).optional(),
+  queueOnly: z.boolean().optional().default(false),
+  allowOverlap: z.boolean().optional().default(false),
+});
+
+export const verifyAutoPilotActionSchema = z.object({
+  overrideUrl: z.string().trim().url().optional(),
+});
+
+export const rollbackAutoPilotActionSchema = z.object({
+  idempotencyKey: z.string().trim().min(8).max(128),
+  forceOverwriteConflict: z.boolean().optional().default(false),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const updateAutoPilotSafetySchema = z.object({
+  websiteId: z.string().uuid(),
+  emergencyStopActive: z.boolean().optional(),
+  emergencyStopReason: z.string().trim().max(400).optional(),
+  requireApproval: z.boolean().optional(),
+  minApproverRole: z.enum(['owner', 'admin', 'editor']).optional(),
+  minConfidence: z.coerce.number().int().min(0).max(100).optional(),
+  maxDailyExecutions: z.coerce.number().int().min(1).max(200).optional(),
+  allowedActionTypes: z.array(autopilotActionTypeEnum).optional(),
+  blockedActionTypes: z.array(autopilotActionTypeEnum).optional(),
+  allowedUrlPrefixes: z.array(z.string().trim().min(1).max(300)).max(30).optional(),
+  blockOverlappingChanges: z.boolean().optional(),
+  requireSafeSnapshotForRollback: z.boolean().optional(),
+});
+
+export const configureIntegrationSchema = z.object({
+  websiteId: z.string().uuid(),
+  provider: z.enum(['wordpress', 'shopify', 'webflow', 'webhook', 'custom_cms', 'gsc', 'ga4', 'gbp']),
+  accountDetail: z.string().trim().min(2).max(200),
+  endpointUrl: z.string().trim().url().optional().or(z.literal('')),
+  authMode: z.enum(['basic_app_password', 'bearer_token', 'hmac_webhook', 'oauth_token', 'api_key']).optional().default('bearer_token'),
+  username: z.string().trim().max(120).optional(),
+  secretToken: z.string().trim().min(4).max(2048).optional(),
+  webhookSecret: z.string().trim().min(8).max(512).optional(),
+  testConnection: z.boolean().optional().default(false),
+});
+
 
 
 

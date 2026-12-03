@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { DashboardShell } from '@/src/components/DashboardShell';
 import { loadDashboardWorkspace } from '@/src/server/workspaceLoader';
 import type { NavSectionId } from '@/src/types/rankpilot';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Command Center',
+  description: 'Monitor SEO, AEO, GEO, AIO, Local SEO, and governed AutoPilot in Citevy AI.',
+};
 
 const VALID_SECTIONS = new Set<NavSectionId>([
   'overview',
@@ -21,8 +27,12 @@ const VALID_SECTIONS = new Set<NavSectionId>([
   'crawler-auditor',
   'reports',
   'integrations',
+  'agency',
+  'developer-api',
+  'notifications',
   'billing',
   'settings',
+  'admin',
 ]);
 
 export default async function DashboardPage({

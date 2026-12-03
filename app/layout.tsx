@@ -1,24 +1,53 @@
 import type { Metadata } from 'next';
 import '@/src/index.css';
+import { BRAND, BRAND_ASSETS, buildBrandJsonLd } from '@/src/config/brand';
 
 export const metadata: Metadata = {
-  title: 'RankPilot AI — Autonomous Search Growth Platform',
-  description:
-    'Helps businesses grow visibility across search engines and AI discovery with SEO audits, brand tracking, competitor insights, content tools, and automated optimization.',
+  metadataBase: new URL(BRAND.appUrl),
+  title: {
+    default: `${BRAND.name} — ${BRAND.tagline}`,
+    template: `%s | ${BRAND.name}`,
+  },
+  applicationName: BRAND.name,
+  description: BRAND.longDescription,
+  keywords: [
+    'Citevy AI',
+    'AI Visibility',
+    'Search Autopilot',
+    'GEO',
+    'AEO',
+    'AIO',
+    'Technical SEO',
+    'Local SEO',
+    'AI Search Optimization',
+    'Autonomous Search Growth Platform',
+  ],
   icons: {
-    icon: '/assets/aistudio/favicon_e83dfb12.png',
+    icon: [
+      { url: BRAND_ASSETS.favicon, sizes: 'any' },
+      { url: BRAND_ASSETS.appIcon, type: 'image/png', sizes: '192x192' },
+    ],
+    apple: [{ url: BRAND_ASSETS.appleIcon, sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'RankPilot AI — Autonomous Search Growth Platform',
-    description:
-      'One intelligent platform to improve your visibility across Google Search, AI Answer Engines, and Local SEO.',
+    title: `${BRAND.name} — ${BRAND.tagline}`,
+    description: `${BRAND.promise} ${BRAND.shortDescription}`,
+    siteName: BRAND.name,
     type: 'website',
+    images: [
+      {
+        url: BRAND_ASSETS.ogImage,
+        width: 1200,
+        height: 630,
+        alt: `${BRAND.name} — ${BRAND.tagline}`,
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'RankPilot AI — Autonomous Search Growth Platform',
-    description:
-      'One intelligent platform to improve your visibility across Google Search, AI Answer Engines, and Local SEO.',
+    title: `${BRAND.name} — ${BRAND.tagline}`,
+    description: `${BRAND.promise} ${BRAND.shortDescription}`,
+    images: [BRAND_ASSETS.ogImage],
   },
 };
 
@@ -27,6 +56,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const jsonLd = JSON.stringify(buildBrandJsonLd()).replace(/</g, '\\u003c');
+
   return (
     <html lang="en" className="dark">
       <head>
@@ -40,8 +71,12 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
           rel="stylesheet"
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
       </head>
-      <body className="min-h-screen bg-[#080b16] text-[#f8fafc] font-sans antialiased">
+      <body className="min-h-screen bg-[#080b16] text-[#f5f7ff] font-sans antialiased">
         {children}
       </body>
     </html>

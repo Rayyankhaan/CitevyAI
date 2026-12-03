@@ -1,3 +1,4 @@
+import { BRAND } from '@/src/config/brand';
 import type { User } from '@supabase/supabase-js';
 import { INITIAL_ORGANIZATIONS, INITIAL_WEBSITES } from '@/src/data/mockData';
 import { createSupabaseServerClient, getAuthenticatedServerUser } from '@/src/lib/supabase/server';
@@ -10,6 +11,7 @@ import {
   UserProfile,
   WebsiteProfile,
 } from '@/src/types/rankpilot';
+import { isPlatformAdminUser } from './authContext';
 import { serverLog } from './logger';
 
 export interface WorkspaceLoadResult {
@@ -235,18 +237,28 @@ function buildWebsiteDto(
   };
 }
 
-function mapSupabaseUserToProfile(user: User, fullName?: string, initials?: string, role?: string): UserProfile {
+function mapSupabaseUserToProfile(
+  user: User,
+  fullName?: string,
+  initials?: string,
+  role?: string,
+  isPlatformAdmin = false
+): UserProfile {
   const metaName =
     fullName ||
     (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '') ||
     user.email?.split('@')[0] ||
-    'RankPilot User';
+    'Citevy User';
 
   const normalizedRole =
     role === 'owner'
       ? 'Owner'
       : role === 'admin'
       ? 'Admin'
+      : role === 'manager'
+      ? 'Manager'
+      : role === 'analyst'
+      ? 'Analyst'
       : role === 'editor'
       ? 'Editor'
       : 'Viewer';
@@ -259,6 +271,7 @@ function mapSupabaseUserToProfile(user: User, fullName?: string, initials?: stri
     role: normalizedRole,
     isAuthenticated: true,
     authMode: user.app_metadata?.provider === 'google' ? 'oauth' : 'email',
+    isPlatformAdmin,
   };
 }
 
@@ -279,7 +292,7 @@ export async function loadDashboardWorkspace(options: {
       user: {
         id: 'usr-sample-preview',
         name: 'Sample Preview',
-        email: 'preview@rankpilot.ai',
+        email: BRAND.previewUserEmail,
         initials: 'SP',
         role: 'Viewer',
         isAuthenticated: false,
@@ -446,6 +459,8 @@ export async function loadDashboardWorkspace(options: {
     );
   });
 
+  const platformAdmin = await isPlatformAdminUser(supabase, user);
+
   return {
     mode: 'authenticated',
     isReadOnlySample: false,
@@ -455,7 +470,8 @@ export async function loadDashboardWorkspace(options: {
       user,
       profileRow?.full_name,
       profileRow?.avatar_initials,
-      primaryRole
+      primaryRole,
+      platformAdmin
     ),
     organizations: orgs,
     websites,

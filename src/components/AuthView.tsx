@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { isSupabasePublicConfigured } from '../lib/env';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
 import { authCredentialsSchema } from '../lib/validation/schemas';
+import { BRAND } from '../config/brand';
 import { PlanTierId } from '../types/rankpilot';
 import { BrandLogo, FigmaIcon } from './ui/FigmaPrimitives';
 
@@ -145,7 +146,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
       {/* Floating Brand Header */}
       <div className="absolute left-6 sm:left-9 top-6 z-20 flex items-center gap-8">
         <button type="button" onClick={() => router.push('/')}>
-          <BrandLogo />
+          <BrandLogo variant="auth" />
         </button>
         <button
           type="button"
@@ -167,12 +168,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
 
           <h1 className="text-[28px] font-semibold tracking-[-0.04em] text-white">
-            {mode === 'signin' ? 'Welcome back' : 'Start growing everywhere'}
+            {mode === 'signin' ? `Sign in to ${BRAND.name}` : 'Start growing everywhere'}
           </h1>
-          <p className="mt-1.5 text-[13px] leading-[1.6] text-[#8491a6]">
+          <p className="mt-1.5 text-[13px] leading-[1.6] text-[#929cb3]">
             {selectedPlan
-              ? `Selected plan: ${selectedPlan.toUpperCase()} · Sign in or create your workspace.`
-              : 'Create your workspace and discover how customers find your brand across search and AI.'}
+              ? `Selected plan: ${selectedPlan.toUpperCase()} · Sign in or create your ${BRAND.name} workspace.`
+              : `Create your ${BRAND.name} workspace and discover how customers find your brand across search and AI.`}
           </p>
 
           {!supabaseConfigured && (
@@ -340,13 +341,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
         </div>
 
         <div>
-          <h2 className="text-[36px] font-semibold leading-[1.1] tracking-[-0.045em] text-white">
-            One platform.
-            <br />
-            Every discovery surface.
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#22d3ee] mb-2">
+            {BRAND.tagline}
+          </p>
+          <h2 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.045em] text-[#f5f7ff]">
+            {BRAND.promise}
           </h2>
-          <p className="mt-3 max-w-[360px] text-[13px] leading-[1.7] text-[#8491a6]">
-            Monitor Google Search rankings, track ChatGPT, Gemini, and Perplexity citations, and deploy verified AutoPilot fixes.
+          <p className="mt-3 max-w-[380px] text-[13px] leading-[1.7] text-[#929cb3]">
+            Monitor Google Search rankings, track ChatGPT, Gemini, Perplexity, and Claude citations, and deploy verified AutoPilot fixes.
           </p>
         </div>
       </div>

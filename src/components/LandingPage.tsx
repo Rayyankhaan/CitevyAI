@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PLAN_TIERS } from '../data/mockData';
+import { BRAND } from '../config/brand';
 import { NavSectionId, PlanTierId } from '../types/rankpilot';
 import {
   BrandLogo,
@@ -95,20 +96,20 @@ const PLATFORM_STRIP = [
 
 const FAQS = [
   {
-    q: 'How does RankPilot measure AI visibility?',
-    a: 'RankPilot combines verified first-party data with observed search and AI discovery signals across ChatGPT, Perplexity, Gemini, and Claude, presenting confidence and source citations for each insight.',
+    q: 'How does Citevy AI measure AI visibility?',
+    a: 'Citevy AI combines verified first-party data with observed search and AI discovery signals across ChatGPT, Perplexity, Gemini, and Claude, presenting confidence and source citations for each insight.',
   },
   {
     q: 'Can I control what AutoPilot publishes?',
     a: 'Yes. Every proposed metadata, schema, robots.txt, or content change enters Awaiting Approval with a before/after diff and confidence score. Nothing publishes without your approval, and every change supports one-click rollback.',
   },
   {
-    q: 'Does RankPilot replace my existing SEO tools?',
-    a: 'RankPilot unifies technical SEO crawling, Answer Engine Optimization (AEO), Generative Engine visibility (GEO), Local SEO, and execution into a single operating layer.',
+    q: 'Does Citevy AI replace my existing SEO tools?',
+    a: 'Citevy AI unifies technical SEO crawling, Answer Engine Optimization (AEO), Generative Engine visibility (GEO), AI Optimization (AIO), Local SEO, and execution into a single operating layer.',
   },
   {
     q: 'Which integrations are supported?',
-    a: 'RankPilot integrates with Google Search Console, Google Analytics 4, Google Business Profile, WordPress, Shopify, and Webflow. Preview workspaces label unlinked telemetry clearly as Sample Data.',
+    a: 'Citevy AI integrates with Google Search Console, Google Analytics 4, Google Business Profile, WordPress, Shopify, and Webflow. Preview workspaces label unlinked telemetry clearly as Sample Data.',
   },
 ];
 
@@ -176,7 +177,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             }}
             className="shrink-0"
           >
-            <BrandLogo />
+            <BrandLogo variant="landing" />
           </a>
 
           <div className="hidden md:flex items-center gap-8 text-[13px] text-[#94a3b8]">
@@ -223,18 +224,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="relative z-10 flex flex-col items-start text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[rgba(82,120,255,0.26)] bg-[rgba(82,120,255,0.08)] text-[#aebdf7] text-[10px] font-semibold uppercase tracking-[0.12em]">
               <span className="pulse-dot" />
-              <span>Autonomous search growth</span>
+              <span>{BRAND.tagline}</span>
             </div>
 
-            <h1 className="mt-6 text-[42px] sm:text-[56px] lg:text-[64px] font-semibold leading-[0.99] tracking-[-0.055em] text-[#f8fafc]">
+            <h1 className="mt-6 text-[42px] sm:text-[56px] lg:text-[64px] font-semibold leading-[0.99] tracking-[-0.055em] text-[#f5f7ff]">
               Be Found. Be Recommended.{' '}
-              <span className="block bg-gradient-to-r from-[#9eb3ff] via-[#a78bfa] to-[#68d7ea] bg-clip-text text-transparent">
+              <span className="block bg-gradient-to-r from-[#22d3ee] via-[#5278ff] to-[#8b5cf6] bg-clip-text text-transparent">
                 Grow Everywhere.
               </span>
             </h1>
 
-            <p className="mt-5 max-w-[490px] text-[16px] leading-[1.68] text-[#a2adc0]">
-              One intelligent platform to improve your visibility across Google Search, AI answer engines, and local discovery—with AutoPilot approval &amp; rollback built in.
+            <p className="mt-5 max-w-[490px] text-[16px] leading-[1.68] text-[#929cb3]">
+              Citevy AI is your autonomous search growth platform across Google Search, AI answer engines, and local discovery—with governed AutoPilot approval and rollback built in.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -257,7 +258,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <div className="mt-8 flex items-center gap-3.5 text-[12px] text-[#7f8ba0]">
               <div className="flex items-center">
-                {['R', 'A', 'N'].map((ch) => (
+                {['C', 'I', 'T'].map((ch) => (
                   <span
                     key={ch}
                     className="w-7 h-7 -mr-2 rounded-full border-2 border-[#080b16] bg-gradient-to-br from-[#273451] to-[#12192c] grid place-items-center text-[10px] font-semibold text-[#e2e8f0]"
@@ -433,8 +434,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <h2 className="text-[32px] sm:text-[42px] font-semibold tracking-[-0.045em] text-[#f8fafc]">
             The operating system for modern search growth
           </h2>
-          <p className="mt-4 max-w-[610px] text-[15px] leading-[1.7] text-[#94a3b8]">
-            Unify traditional SEO and AI discovery signals. RankPilot turns fragmented data into a precise, prioritized growth plan.
+          <p className="mt-4 max-w-[610px] text-[15px] leading-[1.7] text-[#929cb3]">
+            Unify traditional SEO and AI discovery signals. Citevy AI turns fragmented telemetry into a precise, prioritized growth plan.
           </p>
 
           <div className="mt-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4">
@@ -763,12 +764,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <footer className="shell py-8 border-t border-[rgba(148,163,184,0.12)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <BrandLogo />
-          <p className="mt-2 text-[12px] text-[#64748b]">
-            Autonomous search growth across Google, AI Answer Engines &amp; Local Search.
+          <BrandLogo variant="landing" />
+          <p className="mt-2 text-[12px] text-[#929cb3]">
+            {BRAND.tagline} · {BRAND.category}
           </p>
+          <p className="mt-1 text-[11px] text-[#64748b]">{BRAND.legalNotice}</p>
         </div>
-        <div className="flex items-center gap-6 text-[12px] text-[#94a3b8]">
+        <div className="flex items-center gap-6 text-[12px] text-[#929cb3]">
           <a href="#platform" className="hover:text-white">
             Platform
           </a>

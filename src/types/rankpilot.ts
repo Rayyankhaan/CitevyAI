@@ -14,8 +14,12 @@ export type NavSectionId =
   | 'crawler-auditor'
   | 'reports'
   | 'integrations'
+  | 'agency'
+  | 'developer-api'
+  | 'notifications'
   | 'billing'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 export type AppScreen = 'landing' | 'auth' | 'onboarding' | 'dashboard';
 
@@ -137,21 +141,26 @@ export interface Organization {
   pagesLimit: number;
 }
 
+export type CommercialOrgRole = 'owner' | 'admin' | 'manager' | 'analyst' | 'editor' | 'viewer';
+export type DisplayOrgRole = 'Owner' | 'Admin' | 'Manager' | 'Analyst' | 'Editor' | 'Viewer';
+
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
   initials: string;
-  role: 'Owner' | 'Admin' | 'Editor' | 'Viewer';
+  role: DisplayOrgRole;
   isAuthenticated: boolean;
   authMode: 'demo' | 'email' | 'oauth';
+  isPlatformAdmin?: boolean;
 }
 
 export interface TeamMember {
   id: string;
+  userId?: string;
   name: string;
   email: string;
-  role: 'Owner' | 'Admin' | 'Editor' | 'Viewer';
+  role: DisplayOrgRole;
   status: 'Active' | 'Invited';
   lastActive: string;
 }
@@ -650,5 +659,464 @@ export interface SeoChangeCheckpointItem {
   rollback_recommendation_note: string | null;
   created_at: string;
 }
+
+// ============================================================================
+// PHASE 4: AUTONOMOUS AUTOPILOT ENGINE TYPES
+// ============================================================================
+
+export type AutoPilotLifecycleState =
+  | 'DISCOVERED'
+  | 'PLANNED'
+  | 'AWAITING_APPROVAL'
+  | 'APPROVED'
+  | 'EXECUTING'
+  | 'VERIFYING'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'FAILED'
+  | 'ROLLBACK_PENDING'
+  | 'ROLLED_BACK'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export type AutoPilotActionType =
+  | 'seo_metadata'
+  | 'title_description'
+  | 'canonical_change'
+  | 'robots_directive'
+  | 'json_ld_schema'
+  | 'faq_content_update'
+  | 'internal_linking'
+  | 'cms_content_update'
+  | 'landing_page_copy';
+
+export type AutoPilotReadiness =
+  | 'preview_only'
+  | 'ready_for_approval'
+  | 'supported_by_integration'
+  | 'published'
+  | 'verified';
+
+export type IntegrationProviderId =
+  | 'gsc'
+  | 'ga4'
+  | 'wordpress'
+  | 'gbp'
+  | 'shopify'
+  | 'webflow'
+  | 'webhook'
+  | 'custom_cms'
+  | 'manual_preview';
+
+export interface LiveAutoPilotActionRecord {
+  id: string;
+  action_code: string;
+  organization_id: string;
+  website_id: string;
+  finding_id: string | null;
+  recommendation_id: string | null;
+  checkpoint_id: string | null;
+  source_type: string | null;
+  source_id: string | null;
+  status: string;
+  lifecycle_state: AutoPilotLifecycleState;
+  action_type: AutoPilotActionType;
+  readiness: AutoPilotReadiness;
+  category: string;
+  impact: 'High Impact' | 'Medium Impact' | 'Low Impact';
+  confidence: number;
+  title: string;
+  inspector_title: string;
+  description: string;
+  target_url: string | null;
+  target_connector: string;
+  adapter_provider: IntegrationProviderId;
+  evidence: string[];
+  diff_lines: string[];
+  previous_snapshot: Record<string, unknown> | null;
+  proposed_payload: Record<string, unknown> | null;
+  change_hash: string | null;
+  approved_change_hash: string | null;
+  idempotency_key: string | null;
+  error_note: string | null;
+  last_error: string | null;
+  retry_count: number;
+  max_retries: number;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  rejected_reason: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  executed_at: string | null;
+  published_at: string | null;
+  verified_at: string | null;
+  rollback_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutoPilotSafetyPolicy {
+  id: string;
+  organization_id: string;
+  website_id: string;
+  emergency_stop_active: boolean;
+  emergency_stop_reason: string | null;
+  emergency_stop_triggered_by: string | null;
+  emergency_stop_at: string | null;
+  require_approval: boolean;
+  min_approver_role: 'owner' | 'admin' | 'editor';
+  min_confidence: number;
+  max_daily_executions: number;
+  allowed_action_types: AutoPilotActionType[];
+  blocked_action_types: AutoPilotActionType[];
+  allowed_url_prefixes: string[];
+  block_overlapping_changes: boolean;
+  require_safe_snapshot_for_rollback: boolean;
+  updated_at: string;
+}
+
+export interface AutoPilotExecutionRecord {
+  id: string;
+  autopilot_action_id: string;
+  actor_user_id: string | null;
+  execution_type: string;
+  idempotency_key: string | null;
+  adapter_provider: string | null;
+  adapter_capability: string | null;
+  http_status: number | null;
+  response_summary: string | null;
+  succeeded: boolean;
+  attempt_number: number;
+  started_at: string;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface AutoPilotVerificationRecord {
+  id: string;
+  autopilot_action_id: string;
+  execution_id: string | null;
+  live_url: string;
+  http_status: number;
+  verified_matched: boolean;
+  expected_snapshot: Record<string, unknown>;
+  observed_snapshot: Record<string, unknown>;
+  evidence: string[];
+  mismatch_details: string | null;
+  verified_by: string | null;
+  verified_at: string;
+}
+
+export interface AutoPilotRollbackRecord {
+  id: string;
+  autopilot_action_id: string;
+  execution_id: string | null;
+  checkpoint_id: string | null;
+  previous_snapshot: Record<string, unknown>;
+  live_state_before_rollback: Record<string, unknown>;
+  third_party_conflict_detected: boolean;
+  conflict_details: string | null;
+  force_overwritten: boolean;
+  status: 'pending' | 'completed' | 'blocked_conflict' | 'failed';
+  error_message: string | null;
+  rolled_back_by: string | null;
+  rolled_back_at: string;
+}
+
+export interface AutoPilotAuditEventRecord {
+  id: string;
+  autopilot_action_id: string | null;
+  actor_user_id: string | null;
+  event_type: string;
+  from_state: string | null;
+  to_state: string | null;
+  change_hash: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface LiveIntegrationSummary {
+  id?: string;
+  provider: Exclude<IntegrationProviderId, 'manual_preview'>;
+  name: string;
+  category: string;
+  status: 'connected' | 'token_expired' | 'not_connected';
+  account_detail: string | null;
+  endpoint_url: string | null;
+  capabilities: AutoPilotActionType[];
+  adapter_metadata: Record<string, unknown>;
+  last_synced_at: string | null;
+  last_error: string | null;
+  has_credentials: boolean;
+}
+
+// ============================================================================
+// PHASE 5: COMMERCIAL SAAS PLATFORM TYPES
+// ============================================================================
+
+export type UsageMetricKey =
+  | 'websites'
+  | 'crawl_pages'
+  | 'ai_prompts'
+  | 'ai_provider_calls'
+  | 'content_generations'
+  | 'competitors'
+  | 'tracked_keywords'
+  | 'reports'
+  | 'api_requests'
+  | 'team_members'
+  | 'client_workspaces'
+  | 'business_locations'
+  | 'autopilot_executions';
+
+export interface PlanEntitlements {
+  autoPilotCms: boolean;
+  whiteLabelReports: boolean;
+  developerApi: boolean;
+  agencyMode: boolean;
+  scheduledReports: boolean;
+  overageAllowed: boolean;
+}
+
+export interface SubscriptionPlanConfig {
+  id: 'free' | 'starter' | 'growth' | 'agency' | 'business_pro';
+  uiId: PlanTierId;
+  name: string;
+  tagline: string;
+  audience: string;
+  monthlyPriceInr: number;
+  annualPriceInr: number;
+  monthlyPriceUsd: number;
+  annualPriceUsd: number;
+  trialDays: number;
+  gracePeriodDays: number;
+  highlighted: boolean;
+  isActive: boolean;
+  quotas: Record<UsageMetricKey, number>;
+  entitlements: PlanEntitlements;
+  features: string[];
+}
+
+export interface SubscriptionOverview {
+  id?: string;
+  organizationId: string;
+  planId: SubscriptionPlanConfig['id'];
+  uiPlanId: PlanTierId;
+  planName: string;
+  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
+  billingCycle: 'monthly' | 'annual';
+  currency: 'INR' | 'USD';
+  provider: 'none' | 'razorpay' | 'stripe';
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  trialEndsAt: string | null;
+  gracePeriodEndsAt: string | null;
+  pastDueSince: string | null;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: string | null;
+  lastPaymentError: string | null;
+}
+
+export interface PaymentTransactionItem {
+  id: string;
+  provider: 'razorpay' | 'stripe';
+  plan_id: string;
+  billing_cycle: 'monthly' | 'annual';
+  amount_minor: number;
+  currency: string;
+  status: 'created' | 'pending' | 'succeeded' | 'failed' | 'refunded';
+  failure_reason: string | null;
+  verified_at: string | null;
+  created_at: string;
+}
+
+export interface UsageMetricSummary {
+  metric: UsageMetricKey;
+  label: string;
+  used: number;
+  limit: number;
+  includedUsed: number;
+  overageUsed: number;
+  percent: number;
+  status: 'ok' | 'warning' | 'exceeded';
+}
+
+export interface UsageOverviewPayload {
+  periodMonth: string;
+  overagePolicy: 'block' | 'soft_warn' | 'allow_overage';
+  metrics: UsageMetricSummary[];
+  recentEvents: Array<{
+    id: string;
+    metric: UsageMetricKey;
+    units: number;
+    included_units: number;
+    overage_units: number;
+    source_route: string | null;
+    created_at: string;
+  }>;
+}
+
+export type GoogleServiceId = 'gsc' | 'ga4' | 'gbp';
+
+export interface GoogleConnectionRecord {
+  id?: string;
+  service: GoogleServiceId;
+  name: string;
+  status:
+    | 'connected'
+    | 'pending_property'
+    | 'token_expired'
+    | 'insufficient_permissions'
+    | 'not_connected'
+    | 'error';
+  eligibilityStatus: 'unknown' | 'eligible' | 'approval_required' | 'missing_scope';
+  accountEmail: string | null;
+  selectedProperty: string | null;
+  selectedPropertyLabel: string | null;
+  scopes: string[];
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  latestSnapshot?: {
+    propertyIdentifier: string;
+    dateRangeStart: string;
+    dateRangeEnd: string;
+    summary: Record<string, unknown>;
+    rows: Array<Record<string, unknown>>;
+    retrievedAt: string;
+  } | null;
+}
+
+export interface AgencyClientSummary {
+  id: string;
+  organization_id: string;
+  client_name: string;
+  contact_name: string;
+  contact_email: string;
+  industry: string;
+  status: 'onboarding' | 'active' | 'paused' | 'archived';
+  brand_color: string;
+  logo_url: string | null;
+  notes: string;
+  monthly_prompt_cap: number | null;
+  monthly_page_cap: number | null;
+  websites: Array<{ id: string; domain: string; business_name: string; last_crawled_at: string | null }>;
+  created_at: string;
+}
+
+export interface TeamInvitationItem {
+  id: string;
+  invited_email: string;
+  role: CommercialOrgRole;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  expires_at: string;
+  created_at: string;
+}
+
+export interface GeneratedReportSummary {
+  id: string;
+  website_id: string;
+  title: string;
+  date_range_start: string;
+  date_range_end: string;
+  white_label_brand: string;
+  primary_color: string;
+  logo_url: string | null;
+  methodology_note: string;
+  limitations_note: string;
+  created_at: string;
+  signedDownloadUrls?: {
+    html: string;
+    markdown: string;
+    csv: string;
+  };
+}
+
+export interface ScheduledReportItem {
+  id: string;
+  website_id: string;
+  cadence: 'weekly' | 'biweekly' | 'monthly';
+  recipient_emails: string[];
+  is_active: boolean;
+  next_run_at: string;
+  last_sent_at: string | null;
+  last_status: string | null;
+}
+
+export interface LocalLocationExtended extends LocalLocationItem {
+  locationUrl?: string | null;
+  primaryKeyword?: string | null;
+  secondaryKeywords?: string[];
+  localContentSummary?: string;
+  uniquenessScore?: number;
+  thinContentFlag?: boolean;
+  duplicateContentFlag?: boolean;
+  localRecommendations?: Array<{ severity: string; title: string; detail: string }>;
+  lastAuditedAt?: string | null;
+}
+
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[];
+  rate_limit_per_min: number;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface ApiRequestLogItem {
+  id: string;
+  api_key_id: string | null;
+  method: string;
+  endpoint: string;
+  status_code: number;
+  latency_ms: number;
+  error_code: string | null;
+  created_at: string;
+}
+
+export type NotificationCategory =
+  | 'seo_alert'
+  | 'ai_visibility_change'
+  | 'citation_change'
+  | 'crawl_failure'
+  | 'gsc_anomaly'
+  | 'quota_warning'
+  | 'billing_event'
+  | 'payment_failure'
+  | 'integration_failure'
+  | 'autopilot_approval'
+  | 'autopilot_execution'
+  | 'rollback_event'
+  | 'scheduled_report';
+
+export interface NotificationRecord {
+  id: string;
+  organization_id: string;
+  website_id: string | null;
+  category: NotificationCategory;
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  body: string;
+  action_url: string | null;
+  is_read: boolean;
+  email_status: string | null;
+  created_at: string;
+}
+
+export interface NotificationPreferencesRecord {
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  digest_frequency: 'off' | 'daily' | 'weekly';
+  whatsapp_enabled: boolean;
+  categories_json: Record<NotificationCategory, boolean>;
+}
+
+
 
 

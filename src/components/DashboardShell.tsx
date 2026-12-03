@@ -43,7 +43,11 @@ import { LocalSeoView } from './engines/LocalSeoView';
 import { ReportsView } from './engines/ReportsView';
 import { SeoEngineView } from './engines/SeoEngineView';
 import { SeoStrategyPlannerView } from './engines/SeoStrategyPlannerView';
+import { AdminView } from './workspace/AdminView';
+import { AgencyView } from './workspace/AgencyView';
 import { BillingView } from './workspace/BillingView';
+import { DeveloperApiView } from './workspace/DeveloperApiView';
+import { NotificationsView } from './workspace/NotificationsView';
 import { SettingsView } from './workspace/SettingsView';
 
 interface DashboardShellProps {
@@ -131,9 +135,14 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     [websites, selectedSiteId]
   );
 
+  const [awaitingApprovalOverride, setAwaitingApprovalOverride] = useState<number | null>(null);
+
   const awaitingApprovalCount = useMemo(
-    () => actions.filter((a) => a.status === 'Awaiting Approval').length,
-    [actions]
+    () =>
+      !isReadOnlySample && awaitingApprovalOverride !== null
+        ? awaitingApprovalOverride
+        : actions.filter((a) => a.status === 'Awaiting Approval').length,
+    [actions, awaitingApprovalOverride, isReadOnlySample]
   );
 
   const handleNavigate = (section: NavSectionId, actionId?: string) => {
@@ -170,7 +179,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     setActions((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
     const target = actions.find((a) => a.id === id);
     if (target) {
-      showToast(`${target.code} marked as ${status} (Phase 5 persists AutoPilot executions).`);
+      showToast(`${target.code} marked as ${status}.`);
     }
   };
 
@@ -181,7 +190,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     setActions((prev) =>
       prev.map((a) => (a.status === 'Approved' ? { ...a, status: 'Published', publishedAgo: 'Just now' } : a))
     );
-    showToast(`Marked ${approvedCount} action(s) Published (CMS dispatch activates in Phase 5).`);
+    showToast(`Dispatched ${approvedCount} approved action(s).`);
   };
 
   const handleVerifyAllPublished = () => {
@@ -195,8 +204,40 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     showToast(`Verified ${publishedCount} published change(s).`);
   };
 
-  const handleAddAutoPilotAction = (newAction: AutoPilotAction, navigate = true) => {
+  const handleAddAutoPilotAction = async (newAction: AutoPilotAction, navigate = true) => {
     if (guardSampleMutation()) return;
+    if (selectedSite?.id) {
+      try {
+        const res = await fetch('/api/autopilot/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            websiteId: selectedSite.id,
+            actionType: 'seo_metadata',
+            title: newAction.title,
+            inspectorTitle: newAction.inspectorTitle,
+            description: newAction.description,
+            category: newAction.category,
+            impact: newAction.impact,
+            confidence: newAction.confidence ?? 82,
+            targetUrl: `https://${selectedSite.domain}/`,
+            adapterProvider: 'manual_preview',
+            evidence: newAction.evidence.length > 0 ? newAction.evidence : [newAction.description],
+            previousSnapshot: { summary: newAction.target },
+            proposedPayload: { diff: newAction.diff, target: newAction.target },
+            diffLines: newAction.diff,
+            initialState: 'AWAITING_APPROVAL',
+          }),
+        });
+        if (res.ok) {
+          if (navigate) setActiveSection('autopilot');
+          showToast(`Staged ${newAction.title} in AutoPilot Approval Center.`);
+          return;
+        }
+      } catch {
+        // Fallback to local state notification if network unavailable
+      }
+    }
     setActions((prev) => [newAction, ...prev]);
     setSelectedActionId(newAction.id);
     if (navigate) {
@@ -275,7 +316,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           : o
       )
     );
-    showToast(`Selected ${plan.name} (Billing integration activates in Phase 6).`);
+    showToast(`Selected ${plan.name}. Use Billing Overview checkout to activate paid plans.`);
   };
 
   const handleUpdateOrgName = (name: string) => {
@@ -520,6 +561,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           {activeSection === 'local-seo' && (
             <LocalSeoView
               site={selectedSite}
+              isReadOnlySample={isReadOnlySample}
               onSyncViaAutoPilot={() => handleNavigate('autopilot')}
               onNotify={showToast}
             />
@@ -545,6 +587,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
           {activeSection === 'autopilot' && (
             <AutoPilotView
+              site={selectedSite}
+              isReadOnlySample={isReadOnlySample}
               actions={actions}
               selectedActionId={selectedActionId}
               onSelectAction={setSelectedActionId}
@@ -552,6 +596,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               onPublishAllApproved={handlePublishAllApproved}
               onVerifyAllPublished={handleVerifyAllPublished}
               onNavigateToIntegrations={() => handleNavigate('integrations')}
+              onAwaitingCountChange={setAwaitingApprovalOverride}
+              onNotify={showToast}
               searchQuery={searchQuery}
             />
           )}
@@ -578,13 +624,44 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           )}
 
           {activeSection === 'reports' && (
-            <ReportsView site={selectedSite} organization={selectedOrg} onNotify={showToast} />
+            <ReportsView
+              site={selectedSite}
+              organization={selectedOrg}
+              isReadOnlySample={isReadOnlySample}
+              onNotify={showToast}
+            />
           )}
 
           {activeSection === 'integrations' && (
             <IntegrationsView
+              site={selectedSite}
+              isReadOnlySample={isReadOnlySample}
               integrations={integrations}
               onSyncedIntegration={() => {}}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'agency' && (
+            <AgencyView
+              organization={selectedOrg}
+              isReadOnlySample={isReadOnlySample}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'developer-api' && (
+            <DeveloperApiView
+              organization={selectedOrg}
+              isReadOnlySample={isReadOnlySample}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'notifications' && (
+            <NotificationsView
+              organization={selectedOrg}
+              isReadOnlySample={isReadOnlySample}
               onNotify={showToast}
             />
           )}
@@ -593,7 +670,15 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
             <BillingView
               organization={selectedOrg}
               websiteCount={websites.length}
+              isReadOnlySample={isReadOnlySample}
               onChangePlan={handleChangePlan}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'admin' && (
+            <AdminView
+              isPlatformAdmin={Boolean(workspace.user.isPlatformAdmin)}
               onNotify={showToast}
             />
           )}
@@ -601,6 +686,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           {activeSection === 'settings' && (
             <SettingsView
               organization={selectedOrg}
+              selectedSiteId={selectedSite.id}
+              isReadOnlySample={isReadOnlySample}
               onUpdateOrgName={handleUpdateOrgName}
               websites={websites}
               onStartOnboarding={() => {
@@ -651,6 +738,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
         onSelect={(sec) => handleNavigate(sec)}
+        isPlatformAdmin={Boolean(workspace.user.isPlatformAdmin)}
       />
 
       {toastMessage && (

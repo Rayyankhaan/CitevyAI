@@ -17,6 +17,17 @@ const serverEnvSchema = z.object({
   INTEGRATION_ENCRYPTION_KEY: z.string().min(32).optional().or(z.literal('')),
   CRON_SECRET: z.string().min(16).optional().or(z.literal('')),
   APP_URL: z.string().url().optional().or(z.literal('')),
+  GOOGLE_CLIENT_ID: z.string().trim().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional().default(''),
+  RAZORPAY_KEY_ID: z.string().trim().optional().default(''),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional().default(''),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+  STRIPE_SECRET_KEY: z.string().trim().optional().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+  EMAIL_PROVIDER: z.enum(['none', 'resend', 'postmark', 'webhook']).optional().default('none'),
+  EMAIL_PROVIDER_API_KEY: z.string().trim().optional().default(''),
+  EMAIL_FROM_ADDRESS: z.string().trim().optional().default('notifications@citevy.ai'),
+  PLATFORM_ADMIN_EMAILS: z.string().trim().optional().default(''),
 });
 
 export function getPublicEnv() {
@@ -54,6 +65,17 @@ export function getServerEnv() {
     INTEGRATION_ENCRYPTION_KEY: process.env.INTEGRATION_ENCRYPTION_KEY ?? '',
     CRON_SECRET: process.env.CRON_SECRET ?? '',
     APP_URL: process.env.APP_URL ?? '',
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? '',
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? '',
+    RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID ?? '',
+    RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET ?? '',
+    RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? '',
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET ?? '',
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER || 'none',
+    EMAIL_PROVIDER_API_KEY: process.env.EMAIL_PROVIDER_API_KEY ?? '',
+    EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || 'notifications@citevy.ai',
+    PLATFORM_ADMIN_EMAILS: process.env.PLATFORM_ADMIN_EMAILS ?? '',
   });
 
   if (!parsed.success) {
@@ -66,6 +88,17 @@ export function getServerEnv() {
       INTEGRATION_ENCRYPTION_KEY: '',
       CRON_SECRET: '',
       APP_URL: '',
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+      RAZORPAY_KEY_ID: '',
+      RAZORPAY_KEY_SECRET: '',
+      RAZORPAY_WEBHOOK_SECRET: '',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+      EMAIL_PROVIDER: 'none' as const,
+      EMAIL_PROVIDER_API_KEY: '',
+      EMAIL_FROM_ADDRESS: 'notifications@citevy.ai',
+      PLATFORM_ADMIN_EMAILS: '',
     };
   }
   return parsed.data;
@@ -81,6 +114,9 @@ export function getEnvDiagnostics() {
     aiProvider: srv?.AI_PROVIDER ?? 'gemini',
     geminiGroundingEnabled: srv ? srv.GEMINI_GROUNDING_ENABLED === 'true' : false,
     encryptionKeyConfigured: Boolean(srv?.INTEGRATION_ENCRYPTION_KEY),
+    googleOAuthConfigured: Boolean(srv?.GOOGLE_CLIENT_ID && srv?.GOOGLE_CLIENT_SECRET),
+    razorpayConfigured: Boolean(srv?.RAZORPAY_KEY_ID && srv?.RAZORPAY_KEY_SECRET),
+    stripeConfigured: Boolean(srv?.STRIPE_SECRET_KEY),
+    emailProviderConfigured: Boolean(srv && srv.EMAIL_PROVIDER !== 'none' && srv.EMAIL_PROVIDER_API_KEY),
   };
 }
-

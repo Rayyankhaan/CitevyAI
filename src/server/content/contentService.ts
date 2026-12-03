@@ -131,7 +131,7 @@ export async function generateAndSaveContentDraft(params: {
   const provider = getAiProvider(params.providerId ?? 'gemini');
   const structured = await provider.generateStructured({
     systemInstruction: [
-      'You are a senior SEO, AEO, and GEO content strategist for RankPilot AI.',
+      'You are a senior SEO, AEO, and GEO content strategist for Citevy AI.',
       'Generate clear, accurate, structured marketing/editorial content grounded ONLY in the supplied verifiedKnowledgeFacts and availableInternalUrls.',
       'CRITICAL: Never fabricate pricing, statistics, certifications, testimonials, or internal URLs that are not in verifiedKnowledgeFacts or availableInternalUrls.',
       'If a factual detail is missing from verifiedKnowledgeFacts, write cleanly around verified facts or insert a clear [VERIFY: detail] bracket placeholder rather than guessing.',

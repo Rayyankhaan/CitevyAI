@@ -36,6 +36,9 @@ const WORKSPACE_NAV: { id: NavSectionId; label: string; icon: FigmaIconName }[] 
 const MANAGE_NAV: { id: NavSectionId; label: string; icon: FigmaIconName }[] = [
   { id: 'reports', label: 'Reports', icon: 'chart' },
   { id: 'integrations', label: 'Integrations', icon: 'link' },
+  { id: 'agency', label: 'Agency & Team', icon: 'users' },
+  { id: 'developer-api', label: 'Developer API', icon: 'code' },
+  { id: 'notifications', label: 'Notifications', icon: 'bell' },
   { id: 'billing', label: 'Billing & Plan', icon: 'bolt' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
@@ -60,7 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .split(/\s+/)
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('') || 'RP';
+    .join('') || 'CY';
 
   const renderNavButton = (
     item: { id: NavSectionId; label: string; icon: FigmaIconName },
@@ -115,7 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Back to Marketing Website"
               className="text-left overflow-hidden"
             >
-              <BrandLogo compact={isCollapsed} size="sm" />
+              <BrandLogo variant="sidebar" compact={isCollapsed} size="sm" />
             </button>
             {isMobile ? (
               <button
@@ -178,6 +181,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </small>
             )}
             {MANAGE_NAV.map((item) => renderNavButton(item, isCollapsed, isMobile))}
+            {user.isPlatformAdmin &&
+              renderNavButton(
+                { id: 'admin', label: 'Platform Admin', icon: 'shield' },
+                isCollapsed,
+                isMobile
+              )}
           </nav>
         </div>
 

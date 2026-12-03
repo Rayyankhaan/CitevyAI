@@ -54,7 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       .split(/\s+/)
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase() ?? '')
-      .join('') || 'RP';
+      .join('') || 'CY';
 
   return (
     <header
@@ -305,6 +305,19 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </button>
                 ))}
               </div>
+              <div className="p-2 border-t border-[var(--line)] bg-[var(--surface)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onNavigate('notifications');
+                  }}
+                  className="w-full h-8 rounded-lg text-[11.5px] font-medium text-[#8da6ff] hover:bg-[var(--glass)] flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  Open Notification Center (All 13 Categories)
+                  <FigmaIcon name="arrow" size={12} />
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -350,12 +363,44 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => {
                   setOpenMenu(null);
+                  onNavigate('agency');
+                }}
+                className="text-left px-2.5 py-1.5 rounded-md text-[12px] text-[var(--text)] hover:bg-[var(--glass)]"
+              >
+                Agency &amp; Team
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onNavigate('developer-api');
+                }}
+                className="text-left px-2.5 py-1.5 rounded-md text-[12px] text-[var(--text)] hover:bg-[var(--glass)]"
+              >
+                Developer API
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
                   onNavigate('settings');
                 }}
                 className="text-left px-2.5 py-1.5 rounded-md text-[12px] text-[var(--text)] hover:bg-[var(--glass)]"
               >
                 Workspace Settings
               </button>
+              {user.isPlatformAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onNavigate('admin');
+                  }}
+                  className="text-left px-2.5 py-1.5 rounded-md text-[12px] text-[#c4b5fd] hover:bg-[var(--glass)]"
+                >
+                  Platform Admin
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

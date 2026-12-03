@@ -27,17 +27,27 @@ export const COMMAND_ITEMS: CommandItem[] = [
   { id: 'crawler-auditor', label: 'AI Crawler Auditor', group: 'Engines', icon: 'shield' },
   { id: 'reports', label: 'Reports', group: 'Manage', icon: 'chart' },
   { id: 'integrations', label: 'Integrations', group: 'Manage', icon: 'link' },
+  { id: 'agency', label: 'Agency Workspace & Team', group: 'Manage', icon: 'users' },
+  { id: 'developer-api', label: 'Developer API & Docs', group: 'Manage', icon: 'code' },
+  { id: 'notifications', label: 'Notification Center', group: 'Manage', icon: 'bell' },
   { id: 'billing', label: 'Billing', group: 'Manage', icon: 'bolt' },
   { id: 'settings', label: 'Settings', group: 'Manage', icon: 'settings' },
+  { id: 'admin', label: 'Platform Admin', group: 'Manage', icon: 'shield' },
 ];
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   onSelect: (section: NavSectionId) => void;
+  isPlatformAdmin?: boolean;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, onSelect }) => {
+export const CommandPalette: React.FC<CommandPaletteProps> = ({
+  open,
+  onClose,
+  onSelect,
+  isPlatformAdmin = false,
+}) => {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -56,12 +66,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
   }, [open, onClose]);
 
   const filtered = useMemo(() => {
+    const visibleItems = isPlatformAdmin
+      ? COMMAND_ITEMS
+      : COMMAND_ITEMS.filter((item) => item.id !== 'admin');
     const q = query.trim().toLowerCase();
-    if (!q) return COMMAND_ITEMS;
-    return COMMAND_ITEMS.filter(
+    if (!q) return visibleItems;
+    return visibleItems.filter(
       (item) => item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [isPlatformAdmin, query]);
 
   if (!open) return null;
 

@@ -136,7 +136,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     {
       icon: 'content' as FigmaIconName,
       title: 'Tell us about your business',
-      desc: 'Select your industry and target search market so RankPilot benchmarks against relevant rivals.',
+      desc: 'Select your industry and target search market so Citevy AI benchmarks against relevant rivals.',
     },
     {
       icon: 'link' as FigmaIconName,
@@ -466,7 +466,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   {[
                     { s: 1, label: 'Validating public domain & creating owner membership' },
                     { s: 2, label: 'Persisting website baseline, rivals & AI prompt' },
-                    { s: 3, label: 'Opening RankPilot AI Command Center' },
+                    { s: 3, label: 'Opening Citevy AI Command Center' },
                   ].map((row) => {
                     const done = scanStage >= row.s;
                     return (

@@ -176,7 +176,7 @@ export async function generateAioRecommendations(params: {
   const provider = getAiProvider(params.providerId ?? 'gemini');
   const structured = await provider.generateStructured({
     systemInstruction: [
-      'You are the RankPilot AIO cross-engine strategist combining technical SEO, AI crawler access, GEO visibility, citations, and AEO opportunities.',
+      'You are the Citevy AI AIO cross-engine strategist combining technical SEO, AI crawler access, GEO visibility, citations, and AEO opportunities.',
       'Generate prioritized, deduplicated, evidence-backed recommendations.',
       'CRITICAL: Never fabricate traffic lift percentages, revenue estimates, or fake metrics. Only cite evidence actually present in the supplied JSON.',
       'Prioritize cross-engine leverage (for example, blocked AI crawlers + low brand mention rate, or missing FAQ/direct answers on core pages).',

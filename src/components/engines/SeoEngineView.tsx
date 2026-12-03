@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BRAND } from '../../config/brand';
 import { TECHNICAL_PAGES } from '../../data/mockData';
 import {
   AutoPilotAction,
@@ -71,7 +72,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   const [maxPages, setMaxPages] = useState(Math.min(25, organizationPagesLimit || 25));
   const [maxDepth, setMaxDepth] = useState(3);
   const [timeoutMs, setTimeoutMs] = useState(8000);
-  const [userAgent, setUserAgent] = useState('RankPilotBot/1.0 (+https://rankpilot.ai/crawler)');
+  const [userAgent, setUserAgent] = useState<string>(BRAND.crawlerUserAgent);
   const [respectRobotsTxt, setRespectRobotsTxt] = useState(true);
   const [checkExternalLinks, setCheckExternalLinks] = useState(true);
 

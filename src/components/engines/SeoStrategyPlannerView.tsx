@@ -1352,7 +1352,7 @@ export const SeoStrategyPlannerView: React.FC<SeoStrategyPlannerViewProps> = ({
                   </strong>{' '}
                   {gscConnected
                     ? 'Checkpoint evaluations record verified Search Console baseline vs 14d/30d post-deployment telemetry.'
-                    : 'RankPilot never fabricates rankings or GSC traffic. Connect Search Console in Integrations or enter exported GSC numbers during 14/30d review.'}
+                    : 'Citevy AI never fabricates rankings or GSC traffic. Connect Search Console in Integrations or enter exported GSC numbers during 14/30d review.'}
                 </span>
               </div>
 

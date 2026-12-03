@@ -107,7 +107,7 @@ export function generateDeterministicRecommendations(
       confidence: avgConfidence,
       effort: effortForRule(ruleId),
       suggestedAction: primary.recommendedFix,
-      implementationGuidance: `Review the ${affectedPages.length || 1} affected URL(s), apply "${primary.recommendedFix}", and re-run the RankPilot crawler to verify resolution.`,
+      implementationGuidance: `Review the ${affectedPages.length || 1} affected URL(s), apply "${primary.recommendedFix}", and re-run the Citevy AI crawler to verify resolution.`,
       status: 'pending',
     });
   }

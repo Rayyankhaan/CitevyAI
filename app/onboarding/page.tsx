@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { OnboardingWizard } from '@/src/components/OnboardingWizard';
 import { getAuthenticatedServerUser } from '@/src/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Workspace Setup',
+  description: 'Configure your Citevy AI workspace, domain, and search benchmarks.',
+};
 
 export default async function OnboardingPage({
   searchParams,

@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { INITIAL_TEAM_MEMBERS } from '../../data/mockData';
+import { updateAutoPilotSafetyApi } from '../../services/cmsPublisher';
 import { Organization, TeamMember, WebsiteProfile } from '../../types/rankpilot';
 import { FigmaIcon } from '../ui/FigmaPrimitives';
 
 interface SettingsViewProps {
   organization: Organization;
+  selectedSiteId?: string;
+  isReadOnlySample?: boolean;
   onUpdateOrgName: (name: string) => void;
   websites: WebsiteProfile[];
   onStartOnboarding: () => void;
@@ -15,6 +18,8 @@ interface SettingsViewProps {
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   organization,
+  selectedSiteId,
+  isReadOnlySample = true,
   onUpdateOrgName,
   websites,
   onStartOnboarding,
@@ -27,7 +32,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [inviteRole, setInviteRole] = useState<TeamMember['role']>('Editor');
   const [requireManualApproval, setRequireManualApproval] = useState(true);
   const [confidenceFloor, setConfidenceFloor] = useState(85);
-  const [webhookUrl, setWebhookUrl] = useState('https://hooks.apexgrowth.in/rankpilot-events');
+  const [webhookUrl, setWebhookUrl] = useState('https://hooks.apexgrowth.in/citevy-events');
+
+  useEffect(() => {
+    if (isReadOnlySample || !selectedSiteId) return;
+    fetch(`/api/autopilot/safety?websiteId=${encodeURIComponent(selectedSiteId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.safetyPolicy) {
+          setRequireManualApproval(Boolean(data.safetyPolicy.require_approval));
+          setConfidenceFloor(Number(data.safetyPolicy.min_confidence ?? 75));
+        }
+      })
+      .catch(() => {});
+  }, [isReadOnlySample, selectedSiteId]);
 
   const handleSaveOrg = (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,8 +240,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <input
               type="checkbox"
               checked={requireManualApproval}
-              onChange={() => {
-                setRequireManualApproval((p) => !p);
+              onChange={async () => {
+                const next = !requireManualApproval;
+                setRequireManualApproval(next);
+                if (!isReadOnlySample && selectedSiteId) {
+                  const res = await updateAutoPilotSafetyApi({
+                    websiteId: selectedSiteId,
+                    requireApproval: next,
+                  });
+                  if (!res.ok) {
+                    onNotify(res.error);
+                    return;
+                  }
+                }
                 onNotify('Updated AutoPilot approval guardrail.');
               }}
               className="w-4 h-4 accent-[#5278ff]"
@@ -241,6 +270,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               max={98}
               value={confidenceFloor}
               onChange={(e) => setConfidenceFloor(Number(e.target.value))}
+              onMouseUp={async () => {
+                if (!isReadOnlySample && selectedSiteId) {
+                  await updateAutoPilotSafetyApi({
+                    websiteId: selectedSiteId,
+                    minConfidence: confidenceFloor,
+                  });
+                  onNotify(`Saved minimum confidence floor (${confidenceFloor}%).`);
+                }
+              }}
               className="w-full accent-[#5278ff]"
             />
           </div>

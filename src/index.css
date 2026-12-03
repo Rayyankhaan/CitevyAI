@@ -22,14 +22,14 @@
 :root {
   --bg: #080b16;
   --bg-2: #0b1020;
-  --surface: #0d1324;
-  --elevated: #11192c;
-  --glass: rgba(255, 255, 255, 0.038);
+  --surface: #101629;
+  --elevated: #141c33;
+  --glass: rgba(16, 22, 41, 0.72);
   --glass-hover: rgba(255, 255, 255, 0.065);
-  --line: rgba(148, 163, 184, 0.13);
+  --line: rgba(148, 163, 184, 0.14);
   --line-strong: rgba(148, 163, 184, 0.24);
-  --text: #f8fafc;
-  --muted: #94a3b8;
+  --text: #f5f7ff;
+  --muted: #929cb3;
   --muted-2: #64748b;
   --primary: #5278ff;
   --violet: #8b5cf6;

@@ -4,6 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import { Transform } from 'node:stream';
+import { BRAND } from '@/src/config/brand';
 
 export interface DnsLookupResult {
   address: string;
@@ -522,7 +523,7 @@ export async function secureFetch(
 ): Promise<SecureFetchResult> {
   const startedAt = Date.now();
   const method = options.method ?? 'GET';
-  const userAgent = options.userAgent ?? 'RankPilotBot/1.0 (+https://rankpilot.ai/crawler)';
+  const userAgent = options.userAgent ?? BRAND.crawlerUserAgent;
   const timeoutMs = Math.min(Math.max(options.timeoutMs ?? 10000, 1000), 30000);
   const maxBytes = Math.min(Math.max(options.maxBytes ?? 2 * 1024 * 1024, 1024), 10 * 1024 * 1024);
   const maxRedirects = Math.min(Math.max(options.maxRedirects ?? 5, 0), 10);
