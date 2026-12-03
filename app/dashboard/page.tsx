@@ -1,0 +1,58 @@
+import { redirect } from 'next/navigation';
+import { DashboardShell } from '@/src/components/DashboardShell';
+import { loadDashboardWorkspace } from '@/src/server/workspaceLoader';
+import type { NavSectionId } from '@/src/types/rankpilot';
+
+export const dynamic = 'force-dynamic';
+
+const VALID_SECTIONS = new Set<NavSectionId>([
+  'overview',
+  'seo-engine',
+  'seo-strategy',
+  'landing-intelligence',
+  'aeo-engine',
+  'geo-engine',
+  'aio-engine',
+  'local-seo',
+  'competitors',
+  'content-studio',
+  'autopilot',
+  'citations',
+  'crawler-auditor',
+  'reports',
+  'integrations',
+  'billing',
+  'settings',
+]);
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ preview?: string; section?: string; site?: string }>;
+}) {
+  const params = await searchParams;
+  const allowSamplePreview = params.preview === 'sample';
+
+  const workspace = await loadDashboardWorkspace({ allowSamplePreview });
+
+  if (!workspace) {
+    redirect('/auth?next=/dashboard');
+  }
+
+  if (workspace.needsOnboarding) {
+    redirect('/onboarding');
+  }
+
+  const initialSection: NavSectionId =
+    params.section && VALID_SECTIONS.has(params.section as NavSectionId)
+      ? (params.section as NavSectionId)
+      : 'overview';
+
+  return (
+    <DashboardShell
+      workspace={workspace}
+      initialSection={initialSection}
+      initialSiteId={params.site}
+    />
+  );
+}

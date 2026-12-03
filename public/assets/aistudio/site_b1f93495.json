@@ -1,0 +1,10 @@
+{
+  "description": "Helps businesses grow visibility across search engines and AI discovery with SEO audits, brand tracking, competitor insights, content tools, and automated optimization.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

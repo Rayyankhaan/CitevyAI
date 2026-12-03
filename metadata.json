@@ -1,0 +1,6 @@
+{
+  "name": "RankPilot AI",
+  "description": "Autonomous Search Growth Platform across Google Search, AI Answer Engines, and Local SEO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

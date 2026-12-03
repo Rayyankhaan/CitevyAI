@@ -1,0 +1,586 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — RankPilot AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="481bd9c09ebd9352===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#0F7B48',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F8E2',
+        'on-success-container': '#064E2C',
+        'warning': '#A15C00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF0C7',
+        'on-warning-container': '#6B3A00',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBE1FF',
+        'on-info-container': '#002A78',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#712AE2',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#8A4CFC',
+        'light-on-secondary-container': '#FFFBFF',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#BC4800',
+        'light-on-tertiary-container': '#FFEDE6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#131B2E',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D2D9F4',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3FF',
+        'light-surface-container': '#EAEDFF',
+        'light-surface-container-high': '#E2E7FF',
+        'light-surface-container-highest': '#DAE2FD',
+        'light-on-surface': '#131B2E',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#283044',
+        'light-inverse-on-surface': '#EEF0FF',
+        'light-inverse-primary': '#B4C5FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#D2BBFF',
+        'dark-on-secondary': '#3F008E',
+        'dark-secondary-container': '#6001D1',
+        'dark-on-secondary-container': '#C9AEFF',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#581E00',
+        'dark-tertiary-container': '#BC4800',
+        'dark-on-tertiary-container': '#FFEDE6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0B1326',
+        'dark-on-background': '#DAE2FD',
+        'dark-surface': '#0B1326',
+        'dark-surface-dim': '#0B1326',
+        'dark-surface-bright': '#31394D',
+        'dark-surface-container-lowest': '#060E20',
+        'dark-surface-container-low': '#131B2E',
+        'dark-surface-container': '#171F33',
+        'dark-surface-container-high': '#222A3D',
+        'dark-surface-container-highest': '#2D3449',
+        'dark-on-surface': '#DAE2FD',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#DAE2FD',
+        'dark-inverse-on-surface': '#283044',
+        'dark-inverse-primary': '#0053DB',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="min-h-screen bg-light-background text-light-on-background font-body antialiased">
+
+  <div class="min-h-screen flex">
+    <!-- Persistent Collapsible Sidebar -->
+    <aside id="app-sidebar" class="w-64 shrink-0 min-h-screen bg-dark-surface text-dark-on-surface border-r border-dark-outline-variant flex flex-col justify-between transition-all duration-surface-enter">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-dark-outline-variant">
+          <a href="../landing-page/LandingPage.html" class="flex items-center gap-gutter-sm overflow-hidden">
+            <div class="w-8 h-8 shrink-0 rounded bg-dark-primary-container flex items-center justify-center text-dark-on-primary-container">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">radar</span>
+            </div>
+            <span class="sidebar-label font-headline text-title-lg text-dark-on-surface whitespace-nowrap" data-design-text-token="title-lg">RankPilot AI</span>
+          </a>
+          <button id="sidebar-toggle" type="button" aria-label="Collapse sidebar" class="w-8 h-8 rounded flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+          </button>
+        </div>
+
+        <!-- 14 Main Navigation Items -->
+        <nav class="p-gutter-sm flex flex-col gap-gutter-xs" aria-label="Main navigation">
+          <a href="../main-dashboard/MainDashboard.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-body text-label-lg">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="#seo-engine" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">troubleshoot</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">SEO Engine</span>
+          </a>
+          <a href="#aeo-engine" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">forum</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">AEO Engine</span>
+          </a>
+          <a href="#geo-engine" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">neurology</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">GEO Engine</span>
+          </a>
+          <a href="#aio-engine" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bolt</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">AIO Engine</span>
+          </a>
+          <a href="#local-seo" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">location_on</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Local SEO</span>
+          </a>
+          <a href="#competitors" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">compare_arrows</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Competitor Intelligence</span>
+          </a>
+          <a href="#content-studio" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">edit_document</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Content Studio</span>
+          </a>
+          <a href="../autopilot/AutoPilot.html" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm overflow-hidden">
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-dark-secondary" aria-hidden="true">precision_manufacturing</span>
+              <span class="sidebar-label truncate" data-design-text-token="label-lg">AutoPilot</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-body text-label-sm tabular-nums">6</span>
+          </a>
+          <a href="#citations" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">format_quote</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Citation Intelligence</span>
+          </a>
+          <a href="#crawler-auditor" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">smart_toy</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">AI Crawler Auditor</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">summarize</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Reports</span>
+          </a>
+          <a href="#integrations" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">hub</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Integrations</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label truncate" data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Plan Usage Footer -->
+      <div class="sidebar-label p-gutter-md border-t border-dark-outline-variant">
+        <div class="bg-dark-surface-container rounded p-gutter-sm flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-body text-label-sm text-dark-on-surface">Growth Plan</span>
+            <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-dark-primary tabular-nums">₹1,499/mo</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-dark-surface-container-highest overflow-hidden">
+            <div class="h-full bg-dark-primary w-3/5 rounded-full"></div>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant tabular-nums">62 / 100 AI prompts used</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Utility Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <!-- Organization Switcher -->
+          <label class="sr-only" for="org-select">Organization</label>
+          <select id="org-select" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant font-body text-label-lg text-light-on-surface focus:border-light-primary focus:ring-0">
+            <option>Apex Growth Agency</option>
+            <option>Kora Healthcare Group</option>
+          </select>
+
+          <span class="text-light-outline-variant">/</span>
+
+          <!-- Business / Website Selector -->
+          <label class="sr-only" for="site-select">Website</label>
+          <select id="site-select" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-0">
+            <option>koradental.in</option>
+            <option>koradermatology.in</option>
+            <option>verveoptics.com</option>
+          </select>
+
+          <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-body text-label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">science</span>
+            <span data-design-text-token="label-sm">Sample Data</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden md:flex items-center relative">
+            <span class="material-symbols-outlined absolute left-gutter-sm text-light-outline text-[18px]" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search URLs, prompts, findings..." class="w-64 pl-9 pr-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-0">
+          </div>
+          <button type="button" aria-label="Notifications" class="relative w-9 h-9 rounded border border-light-outline-variant flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-secondary"></span>
+          </button>
+          <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-body text-label-md" title="Aarav Mehta">AM</div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <!-- Page Title Row -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Search &amp; AI Visibility Overview</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Sample telemetry for <span class="font-mono text-mono-md text-light-on-surface">koradental.in</span> across Google Search, AI answer engines, and Bengaluru local packs.</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <a href="../autopilot/AutoPilot.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">precision_manufacturing</span>
+              <span data-design-text-token="label-lg">Review 6 AutoPilot Fixes</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 5 Core KPI Cards -->
+        <section aria-label="Key visibility metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-md items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Overall Visibility</span>
+              <span class="material-symbols-outlined text-light-primary text-[18px]" aria-hidden="true">visibility</span>
+            </div>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">78.4%</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-success tabular-nums">+6.2%</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • 30d</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Technical SEO Health</span>
+              <span class="material-symbols-outlined text-success text-[18px]" aria-hidden="true">verified</span>
+            </div>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">91/100</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-success tabular-nums">+4 pts</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • 412 pages</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">AI Mention Rate</span>
+              <span class="material-symbols-outlined text-light-secondary text-[18px]" aria-hidden="true">neurology</span>
+            </div>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">42.8%</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-success tabular-nums">+9.1%</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • 100 prompts</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Citation Coverage</span>
+              <span class="material-symbols-outlined text-light-secondary text-[18px]" aria-hidden="true">format_quote</span>
+            </div>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">64.0%</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-warning tabular-nums">12 gaps</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • 38 directories</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Local Visibility</span>
+              <span class="material-symbols-outlined text-light-primary text-[18px]" aria-hidden="true">location_on</span>
+            </div>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">86.2%</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-success tabular-nums">Top 3 pack</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • 4 clinics</span>
+          </article>
+        </section>
+
+        <!-- Trends & AI Platform Breakdown -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Organic Search Trends -->
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Organic &amp; AI Search Trends</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • Monthly impressions vs. AI answer citations</p>
+              </div>
+              <div class="flex items-center gap-gutter-md text-label-sm">
+                <span class="flex items-center gap-gutter-xs text-light-on-surface"><span class="w-2.5 h-2.5 rounded-full bg-light-primary"></span>Google Search</span>
+                <span class="flex items-center gap-gutter-xs text-light-on-surface"><span class="w-2.5 h-2.5 rounded-full bg-light-secondary"></span>AI Engines</span>
+              </div>
+            </div>
+
+            <!-- Crisp SVG Trend Chart -->
+            <div class="w-full pt-gutter-sm">
+              <svg viewBox="0 0 600 190" class="w-full h-48 overflow-visible" role="img" aria-label="Organic and AI Search visibility trend chart">
+                <line x1="0" y1="30" x2="600" y2="30" stroke="#DFE1F4" stroke-dasharray="4 4"></line>
+                <line x1="0" y1="80" x2="600" y2="80" stroke="#DFE1F4" stroke-dasharray="4 4"></line>
+                <line x1="0" y1="130" x2="600" y2="130" stroke="#DFE1F4" stroke-dasharray="4 4"></line>
+                <line x1="0" y1="170" x2="600" y2="170" stroke="#C3C6D7"></line>
+                <!-- Google Search Line -->
+                <polyline fill="none" stroke="#004AC6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="20,135 115,120 210,108 305,94 400,72 495,58 580,42"></polyline>
+                <!-- AI Engines Line -->
+                <polyline fill="none" stroke="#712AE2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="20,158 115,148 210,138 305,116 400,98 495,84 580,68"></polyline>
+                <!-- Data points -->
+                <circle cx="580" cy="42" r="4" fill="#004AC6"></circle>
+                <circle cx="580" cy="68" r="4" fill="#712AE2"></circle>
+                <g class="font-body text-label-sm fill-light-on-surface-variant" font-size="11">
+                  <text x="15" y="186">Jun</text>
+                  <text x="110" y="186">Jul</text>
+                  <text x="205" y="186">Aug</text>
+                  <text x="300" y="186">Sep</text>
+                  <text x="395" y="186">Oct</text>
+                  <text x="490" y="186">Nov</text>
+                  <text x="570" y="186">Dec</text>
+                </g>
+              </svg>
+            </div>
+          </article>
+
+          <!-- AI Platform Breakdown -->
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">AI Platform Breakdown</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Data • Share of prompts citing koradental.in</p>
+            </div>
+
+            <div class="flex flex-col gap-gutter-md">
+              <div>
+                <div class="flex justify-between text-body-md mb-gutter-xs">
+                  <span class="font-body text-light-on-surface">Perplexity</span>
+                  <span class="font-body text-light-on-surface tabular-nums">54.2%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container">
+                  <div class="h-full rounded-full bg-light-secondary w-[54%]"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-body-md mb-gutter-xs">
+                  <span class="font-body text-light-on-surface">ChatGPT (Search)</span>
+                  <span class="font-body text-light-on-surface tabular-nums">48.0%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container">
+                  <div class="h-full rounded-full bg-light-primary w-[48%]"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-body-md mb-gutter-xs">
+                  <span class="font-body text-light-on-surface">Google Gemini</span>
+                  <span class="font-body text-light-on-surface tabular-nums">39.5%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container">
+                  <div class="h-full rounded-full bg-light-primary-container w-[40%]"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-body-md mb-gutter-xs">
+                  <span class="font-body text-light-on-surface">Claude &amp; Other AI</span>
+                  <span class="font-body text-light-on-surface tabular-nums">27.4%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container">
+                  <div class="h-full rounded-full bg-light-secondary-container w-[27%]"></div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Competitor Comparison & Findings/Actions/Timeline -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Competitor Comparison -->
+          <div class="lg:col-span-6 flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Competitor Comparison</h2>
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-md py-gutter-sm text-light-on-surface-variant font-body text-label-md">Domain</th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm text-light-on-surface-variant font-body text-label-md">Google</th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm text-light-on-surface-variant font-body text-label-md">AI Rate</th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm text-light-on-surface-variant font-body text-label-md">Local</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant">
+                  <tr class="bg-light-surface-container-low">
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-primary">koradental.in (You)</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">78.4%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">42.8%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">86.2%</td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface">clovedental.in</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">81.0%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">49.5%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">84.0%</td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface">sabkadentist.in</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">69.2%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">31.4%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">78.5%</td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface">dentalroots.in</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">61.8%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">28.0%</td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">72.1%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Findings & Recommended Actions -->
+          <div class="lg:col-span-6 flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h2 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Recent Findings &amp; Activity</h2>
+              <a href="../autopilot/AutoPilot.html" class="font-body text-label-md text-light-primary hover:underline">Open AutoPilot →</a>
+            </div>
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md divide-y divide-light-outline-variant shadow-sm">
+              <div class="p-gutter-md flex items-start justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-light-secondary text-[20px] mt-0.5" aria-hidden="true">schema</span>
+                  <div>
+                    <p data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface">Missing FAQPage JSON-LD on /treatments/aligners</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Finding • Perplexity cites clovedental.in for pricing FAQs • 14m ago</p>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-body text-label-sm shrink-0">Awaiting Approval</span>
+              </div>
+
+              <div class="p-gutter-md flex items-start justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-success text-[20px] mt-0.5" aria-hidden="true">check_circle</span>
+                  <div>
+                    <p data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface">Updated robots.txt to allow OAI-SearchBot</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Activity • Verified live via WordPress connector • 2h ago</p>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-body text-label-sm shrink-0">Verified</span>
+              </div>
+
+              <div class="p-gutter-md flex items-start justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-light-primary text-[20px] mt-0.5" aria-hidden="true">location_on</span>
+                  <div>
+                    <p data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface">NAP phone mismatch on Practo &amp; Justdial</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Recommended Action • Standardize Indiranagar clinic number • 5h ago</p>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-body text-label-sm shrink-0">Suggested</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var toggle = document.getElementById('sidebar-toggle');
+      var sidebar = document.getElementById('app-sidebar');
+      var labels = document.querySelectorAll('.sidebar-label');
+      if (toggle && sidebar) {
+        toggle.addEventListener('click', function() {
+          var collapsed = sidebar.classList.toggle('w-16');
+          sidebar.classList.toggle('w-64', !collapsed);
+          labels.forEach(function(el) { el.classList.toggle('hidden', collapsed); });
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

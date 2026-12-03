@@ -1,0 +1,542 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RankPilot AI — Autonomous Search Growth Platform</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="481bd9c09ebd9352===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#0F7B48',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F8E2',
+        'on-success-container': '#064E2C',
+        'warning': '#A15C00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF0C7',
+        'on-warning-container': '#6B3A00',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBE1FF',
+        'on-info-container': '#002A78',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#712AE2',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#8A4CFC',
+        'light-on-secondary-container': '#FFFBFF',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#BC4800',
+        'light-on-tertiary-container': '#FFEDE6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#131B2E',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D2D9F4',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3FF',
+        'light-surface-container': '#EAEDFF',
+        'light-surface-container-high': '#E2E7FF',
+        'light-surface-container-highest': '#DAE2FD',
+        'light-on-surface': '#131B2E',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#283044',
+        'light-inverse-on-surface': '#EEF0FF',
+        'light-inverse-primary': '#B4C5FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#D2BBFF',
+        'dark-on-secondary': '#3F008E',
+        'dark-secondary-container': '#6001D1',
+        'dark-on-secondary-container': '#C9AEFF',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#581E00',
+        'dark-tertiary-container': '#BC4800',
+        'dark-on-tertiary-container': '#FFEDE6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0B1326',
+        'dark-on-background': '#DAE2FD',
+        'dark-surface': '#0B1326',
+        'dark-surface-dim': '#0B1326',
+        'dark-surface-bright': '#31394D',
+        'dark-surface-container-lowest': '#060E20',
+        'dark-surface-container-low': '#131B2E',
+        'dark-surface-container': '#171F33',
+        'dark-surface-container-high': '#222A3D',
+        'dark-surface-container-highest': '#2D3449',
+        'dark-on-surface': '#DAE2FD',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#DAE2FD',
+        'dark-inverse-on-surface': '#283044',
+        'dark-inverse-primary': '#0053DB',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="min-h-screen bg-light-background text-light-on-background font-body antialiased">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-dark-surface border-b border-dark-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-lg h-16 flex items-center justify-between gap-gutter-lg">
+      <a href="#" class="flex items-center gap-gutter-sm text-dark-on-surface">
+        <div class="w-8 h-8 rounded bg-dark-primary-container flex items-center justify-center text-dark-on-primary-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">radar</span>
+        </div>
+        <span data-design-text-token="title-lg" class="font-headline text-title-lg text-dark-on-surface">RankPilot AI</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-gutter-xl" aria-label="Primary">
+        <a href="#engines" class="font-body text-label-lg text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">Engines</a>
+        <a href="#how-it-works" class="font-body text-label-lg text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">How it works</a>
+        <a href="#pricing" class="font-body text-label-lg text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">Pricing</a>
+        <a href="#faq" class="font-body text-label-lg text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">FAQ</a>
+      </nav>
+
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../main-dashboard/MainDashboard.html" class="px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:text-dark-on-surface font-body text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Sign in</span>
+        </a>
+        <!-- COMPONENT: button-primary -->
+        <a href="#pricing" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change shadow-sm">
+          <span data-design-text-token="label-lg">Start Free Audit</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="bg-dark-surface text-dark-on-surface pt-section pb-section border-b border-dark-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+        <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+          <div class="inline-flex items-center gap-gutter-sm self-start px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant">
+            <span class="w-2 h-2 rounded-full bg-dark-secondary" aria-hidden="true"></span>
+            <span data-design-text-token="label-md" class="font-body text-label-md text-dark-on-surface">Google Search + AI Answer Engines + Local</span>
+          </div>
+
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-dark-on-surface text-balance">
+            Be Found. Be Recommended. Grow Everywhere.
+          </h1>
+
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-dark-on-surface-variant max-w-prose text-pretty">
+            RankPilot AI audits, prioritizes, and ships technical SEO, Answer Engine (AEO), Generative Engine (GEO), and Local SEO improvements—so your business ranks on Google and gets cited by ChatGPT, Gemini, and Perplexity.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+            <!-- COMPONENT: button-with-icon -->
+            <a href="#pricing" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg">Run Free Site Audit</span>
+            </a>
+
+            <a href="../main-dashboard/MainDashboard.html" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-body text-label-lg hover:bg-dark-surface-bright transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">View Interactive Dashboard</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-dark-outline-variant">
+            <div>
+              <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface tabular-nums">8 Engines</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Unified search &amp; AI stack</p>
+            </div>
+            <div>
+              <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface tabular-nums">AutoPilot</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Approve &amp; ship with rollback</p>
+            </div>
+            <div>
+              <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface tabular-nums">₹0 – ₹7,999</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Built for SMBs &amp; agencies</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Dashboard Preview -->
+        <div class="lg:col-span-6">
+          <div class="bg-dark-surface-container-low border border-dark-outline-variant rounded-lg p-gutter-md shadow-lg">
+            <div class="flex items-center justify-between pb-gutter-sm mb-gutter-md border-b border-dark-outline-variant">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-mono text-mono-sm text-dark-on-surface-variant">app.rankpilot.ai/overview</span>
+              </div>
+              <span data-design-text-token="label-sm" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface-variant font-body text-label-sm">Sample Data Preview</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-sm mb-gutter-md">
+              <div class="bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-md">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Overall Search Visibility</p>
+                <div class="flex items-baseline gap-gutter-sm mt-gutter-xs">
+                  <span data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface tabular-nums">78.4%</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-dark-primary tabular-nums">+6.2%</span>
+                </div>
+              </div>
+              <div class="bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-md">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">AI Mention Rate</p>
+                <div class="flex items-baseline gap-gutter-sm mt-gutter-xs">
+                  <span data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface tabular-nums">42.8%</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-dark-secondary tabular-nums">ChatGPT • Gemini</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-md flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="title-sm" class="font-body text-title-sm text-dark-on-surface">AutoPilot Queue</span>
+                <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-body text-label-sm">6 Awaiting Approval</span>
+              </div>
+              <div class="flex items-center justify-between py-gutter-xs border-t border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-dark-primary text-[16px]" aria-hidden="true">code</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">Inject FAQPage JSON-LD on /pricing</span>
+                </div>
+                <span data-design-text-token="label-sm" class="font-body text-label-sm text-dark-primary">94% conf.</span>
+              </div>
+              <div class="flex items-center justify-between py-gutter-xs border-t border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-dark-secondary text-[16px]" aria-hidden="true">smart_toy</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">Allow OAI-SearchBot in robots.txt</span>
+                </div>
+                <span data-design-text-token="label-sm" class="font-body text-label-sm text-dark-secondary">High impact</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Eight Engine Feature Section -->
+    <section id="engines" class="py-section bg-light-background border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg">
+        <div class="max-w-2xl mb-gutter-xl">
+          <h2 data-design-text-token="display-md" class="font-headline text-display-md-mobile md:text-display-md text-light-on-surface mb-gutter-sm">
+            Eight specialized engines in one command center
+          </h2>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant">
+            Every layer of modern discoverability—from technical crawlability to AI citation share—monitored and executed together.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-primary text-[24px]" aria-hidden="true">troubleshoot</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">SEO Engine</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Full technical crawl, Core Web Vitals, indexability, metadata, and schema validation.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-secondary text-[24px]" aria-hidden="true">forum</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">AEO Engine</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Track answer engine visibility, featured snippets, and question prompt rankings.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-secondary text-[24px]" aria-hidden="true">neurology</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">GEO Engine</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Measure brand mentions and sentiment across ChatGPT, Gemini, and Perplexity.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-primary text-[24px]" aria-hidden="true">bolt</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">AIO Engine</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Evidence-backed opportunity discovery with clear AI explanations per recommendation.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-primary text-[24px]" aria-hidden="true">location_on</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Local SEO</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Google Business Profile health, multi-location visibility, reviews, and NAP consistency.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-primary text-[24px]" aria-hidden="true">compare_arrows</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Competitor Intelligence</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Uncover keyword, content, and AI citation gaps against your top local or national rivals.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-secondary text-[24px]" aria-hidden="true">edit_document</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Content Studio</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Generate briefs, SEO drafts, FAQs, metadata, and JSON-LD schema with live scoring.</p>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="material-symbols-outlined text-light-secondary text-[24px]" aria-hidden="true">precision_manufacturing</span>
+            <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">AutoPilot</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Preview exact diffs, approve changes, publish to CMS, verify live, or roll back anytime.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="py-section bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg">
+        <div class="max-w-2xl mb-gutter-xl">
+          <h2 data-design-text-token="display-md" class="font-headline text-display-md-mobile md:text-display-md text-light-on-surface mb-gutter-sm">
+            How RankPilot AI works
+          </h2>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant">
+            Go from blind spots to verified search and AI improvements without manual spreadsheets.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="font-mono text-mono-md text-light-primary">Step 1 — Connect</span>
+            <h3 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Add your website &amp; search properties</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Enter your URL, link Google Search Console, GA4, and Business Profile, and select target locations and competitors.</p>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="font-mono text-mono-md text-light-secondary">Step 2 — Diagnose</span>
+            <h3 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Audit Google, AI crawlers &amp; citations</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">RankPilot tests indexability, Core Web Vitals, GPTBot/PerplexityBot access, and real commercial prompt mentions.</p>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm h-full">
+            <span class="font-mono text-mono-md text-success">Step 3 — Ship &amp; Verify</span>
+            <h3 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Approve AutoPilot fixes in one click</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Inspect before/after diffs with confidence scores, publish to WordPress or Shopify, and verify live deployment.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing" class="py-section bg-light-background border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg">
+        <div class="max-w-2xl mb-gutter-xl">
+          <h2 data-design-text-token="display-md" class="font-headline text-display-md-mobile md:text-display-md text-light-on-surface mb-gutter-sm">
+            Transparent pricing for every stage of growth
+          </h2>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant">
+            Start with a free diagnostic audit, then scale across websites, tracked AI prompts, and AutoPilot publishing.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-gutter-md items-stretch">
+          <!-- Free Audit -->
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Free Audit</h3>
+              <div class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">₹0</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Instant baseline check for 1 website.</p>
+              <ul class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant text-body-sm text-light-on-surface-variant">
+                <li>1 website crawl (up to 50 pages)</li>
+                <li>AI crawler robots.txt check</li>
+                <li>5 tracked AI prompts</li>
+              </ul>
+            </div>
+            <a href="../main-dashboard/MainDashboard.html" class="w-full text-center px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">Run Free Audit</a>
+          </article>
+
+          <!-- Starter -->
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Starter</h3>
+              <div class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">₹499</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">/mo</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">For solo founders and local shops.</p>
+              <ul class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant text-body-sm text-light-on-surface-variant">
+                <li>1 website • 500 pages/mo</li>
+                <li>25 tracked AI prompts</li>
+                <li>Local SEO &amp; GBP monitor</li>
+              </ul>
+            </div>
+            <a href="../main-dashboard/MainDashboard.html" class="w-full text-center px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">Start Starter</a>
+          </article>
+
+          <!-- Growth (Highlighted) -->
+          <article class="bg-dark-surface text-dark-on-surface border-2 border-light-primary rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full shadow-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <h3 data-design-text-token="title-md" class="font-body text-title-md text-dark-on-surface">Growth</h3>
+                <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-body text-label-sm">Popular</span>
+              </div>
+              <div class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface tabular-nums">₹1,499</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">/mo</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">For growing brands &amp; D2C teams.</p>
+              <ul class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-dark-outline-variant text-body-sm text-dark-on-surface-variant">
+                <li>3 websites • 2,500 pages/mo</li>
+                <li>100 tracked AI prompts</li>
+                <li>AutoPilot CMS publishing</li>
+              </ul>
+            </div>
+            <a href="../main-dashboard/MainDashboard.html" class="w-full text-center px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">Choose Growth</a>
+          </article>
+
+          <!-- Agency -->
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Agency</h3>
+              <div class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">₹3,999</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">/mo</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">For SEO &amp; performance agencies.</p>
+              <ul class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant text-body-sm text-light-on-surface-variant">
+                <li>15 client websites</li>
+                <li>500 tracked AI prompts</li>
+                <li>White-label PDF reports</li>
+              </ul>
+            </div>
+            <a href="../main-dashboard/MainDashboard.html" class="w-full text-center px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">Choose Agency</a>
+          </article>
+
+          <!-- Business Pro -->
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Business Pro</h3>
+              <div class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">₹7,999</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">/mo</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">For multi-location enterprises.</p>
+              <ul class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant text-body-sm text-light-on-surface-variant">
+                <li>50 websites &amp; locations</li>
+                <li>2,000 tracked AI prompts</li>
+                <li>API, webhooks &amp; SLA</li>
+              </ul>
+            </div>
+            <a href="../main-dashboard/MainDashboard.html" class="w-full text-center px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">Choose Business Pro</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="py-section bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="max-w-4xl mx-auto px-gutter-lg">
+        <h2 data-design-text-token="display-md" class="font-headline text-display-md-mobile md:text-display-md text-light-on-surface mb-gutter-xl">
+          Frequently asked questions
+        </h2>
+        <div class="flex flex-col gap-gutter-md">
+          <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg" open>
+            <summary class="font-body text-title-md text-light-on-surface cursor-pointer">How does AutoPilot publish changes safely?</summary>
+            <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm">Every proposed metadata, schema, or content change sits in Awaiting Approval with a full before/after diff and confidence score. Nothing goes live until you approve it, and every published change can be rolled back in one click.</p>
+          </details>
+          <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg">
+            <summary class="font-body text-title-md text-light-on-surface cursor-pointer">Which AI answer engines does RankPilot AI track?</summary>
+            <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm">We monitor brand mentions, citation sources, and sentiment across ChatGPT, Google Gemini, Perplexity, and Claude, while auditing crawler access for GPTBot, OAI-SearchBot, PerplexityBot, Googlebot, and Google-Extended.</p>
+          </details>
+          <details class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg">
+            <summary class="font-body text-title-md text-light-on-surface cursor-pointer">Are the dashboard metrics live or sample data?</summary>
+            <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-sm">Preview workspaces clearly mark unlinked metrics as Sample Data. Once you connect Google Search Console, GA4, and your CMS, RankPilot replaces sample telemetry with your verified property data.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-dark-surface text-dark-on-surface py-gutter-xl">
+    <div class="max-w-7xl mx-auto px-gutter-lg flex flex-col md:flex-row items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-dark-primary text-[20px]" aria-hidden="true">radar</span>
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-dark-on-surface">RankPilot AI</span>
+      </div>
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Autonomous Search Growth across Google, AI Answer Engines &amp; Local Search.</p>
+      <div class="flex items-center gap-gutter-lg text-body-sm text-dark-on-surface-variant">
+        <a href="#engines" class="hover:text-dark-on-surface">Platform</a>
+        <a href="#pricing" class="hover:text-dark-on-surface">Pricing</a>
+        <a href="../main-dashboard/MainDashboard.html" class="hover:text-dark-on-surface">Open App</a>
+      </div>
+    </div>
+  </footer>
+
+
+
+</body></html>
