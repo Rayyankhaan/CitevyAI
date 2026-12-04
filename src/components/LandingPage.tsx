@@ -12,6 +12,9 @@ import {
   MiniLineChart,
   ScoreRing,
 } from './ui/FigmaPrimitives';
+import { PlatformLogo } from './ui/PlatformLogo';
+import { OneIntelligenceLayerSection } from './landing/OneIntelligenceLayerSection';
+import { SpecializedEnginesSection } from './landing/SpecializedEnginesSection';
 
 interface LandingPageProps {
   onOpenAuth?: (mode: 'signin' | 'signup', planId?: PlanTierId) => void;
@@ -19,69 +22,6 @@ interface LandingPageProps {
   onRunAuditDomain?: (domain: string) => void;
 }
 
-const ENGINES: {
-  id: NavSectionId;
-  icon: FigmaIconName;
-  title: string;
-  description: string;
-}[] = [
-  {
-    id: 'seo-engine',
-    icon: 'chart',
-    title: 'SEO Engine',
-    description:
-      'Technical health, indexing, metadata, Core Web Vitals, and crawl diagnostics in one autonomous workspace.',
-  },
-  {
-    id: 'aeo-engine',
-    icon: 'target',
-    title: 'AEO Engine',
-    description:
-      'Discover question intent, featured snippet paths, and structured answer opportunities.',
-  },
-  {
-    id: 'geo-engine',
-    icon: 'globe',
-    title: 'GEO Engine',
-    description:
-      'Track where your brand is mentioned, cited, and recommended across AI discovery platforms.',
-  },
-  {
-    id: 'aio-engine',
-    icon: 'spark',
-    title: 'AIO Engine',
-    description:
-      'Coordinate optimization signals across search, answer, and generative engines.',
-  },
-  {
-    id: 'local-seo',
-    icon: 'location',
-    title: 'Local SEO',
-    description:
-      'Manage profiles, rankings, reviews, NAP consistency, and location performance.',
-  },
-  {
-    id: 'competitors',
-    icon: 'users',
-    title: 'Competitor Intelligence',
-    description:
-      'Expose keyword, content, citation, and visibility gaps before competitors capitalize.',
-  },
-  {
-    id: 'content-studio',
-    icon: 'content',
-    title: 'Content Studio',
-    description:
-      'Create evidence-led briefs, articles, FAQs, and schema optimized for human and AI discovery.',
-  },
-  {
-    id: 'autopilot',
-    icon: 'bolt',
-    title: 'AutoPilot',
-    description:
-      'Review, approve, publish, verify, and roll back optimization changes with complete control.',
-  },
-];
 
 const PLATFORM_STRIP = [
   { name: 'Google', dot: '#7c8cb5' },
@@ -396,12 +336,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="float-chip chip-one">
-              <span className="w-2 h-2 rounded-full bg-[#19c37d] shadow-[0_0_8px_#19c37d]" />
+              <PlatformLogo name="ChatGPT" size={15} />
               <span>ChatGPT</span>
               <b className="text-[#4ade80]">+14%</b>
             </div>
             <div className="float-chip chip-two">
-              <span className="w-2 h-2 rounded-full bg-[#4f8cff] shadow-[0_0_8px_#4f8cff]" />
+              <PlatformLogo name="Perplexity" size={15} />
               <span>Perplexity</span>
               <b className="text-[#4ade80]">+9%</b>
             </div>
@@ -415,198 +355,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </span>
           <div className="w-full grid grid-cols-2 sm:grid-cols-4 md:flex md:justify-between gap-4">
             {PLATFORM_STRIP.map((p) => (
-              <div key={p.name} className="flex items-center justify-center md:justify-start gap-2 text-[12px] font-medium text-[#94a3b8]">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: p.dot, boxShadow: `0 0 8px ${p.dot}` }}
-                />
+              <div
+                key={p.name}
+                className="flex items-center justify-center md:justify-start gap-2.5 text-[12.5px] font-medium text-[#cbd5e1]"
+              >
+                <PlatformLogo name={p.name} size={18} />
                 <span>{p.name}</span>
               </div>
             ))}
           </div>
         </section>
 
-        {/* One Intelligence Layer — Bento Grid */}
-        <section id="platform" className="shell py-24">
-          <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#708cff] mb-3">
-            ONE INTELLIGENCE LAYER
-          </p>
-          <h2 className="text-[32px] sm:text-[42px] font-semibold tracking-[-0.045em] text-[#f8fafc]">
-            The operating system for modern search growth
-          </h2>
-          <p className="mt-4 max-w-[610px] text-[15px] leading-[1.7] text-[#929cb3]">
-            Unify traditional SEO and AI discovery signals. Citevy AI turns fragmented telemetry into a precise, prioritized growth plan.
-          </p>
+        {/* One Intelligence Layer — 3D Earth Command Center */}
+        <OneIntelligenceLayerSection onOpenDashboard={handleOpenDashboard} />
 
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4">
-            {/* Large Search Intelligence Card with Animated Globe */}
-            <article className="lg:row-span-2 glass-card p-6 sm:p-7 relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[rgba(255,255,255,0.045)] to-[rgba(255,255,255,0.015)]">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-[9px] border border-[rgba(82,120,255,0.24)] bg-[rgba(82,120,255,0.1)] text-[#8da6ff] grid place-items-center">
-                    <FigmaIcon name="globe" size={18} />
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full border border-[rgba(34,197,94,0.22)] bg-[rgba(34,197,94,0.08)] text-[#7ce7a4] text-[10px] font-medium uppercase tracking-[0.1em]">
-                    Sample Signals
-                  </span>
-                </div>
-                <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.025em] text-white">
-                  Search Intelligence
-                </h3>
-                <p className="mt-2 text-[13px] leading-[1.68] text-[#94a3b8] max-w-[440px]">
-                  See where your brand appears across Google Search, ChatGPT, Gemini, and Perplexity—and what changes will lift discoverability.
-                </p>
-              </div>
-
-              <div className="globe-visual">
-                <div className="globe-sphere">
-                  <i className="globe-orbit o1" />
-                  <i className="globe-orbit o2" />
-                  <span className="globe-node" style={{ left: '23%', top: '35%' }} />
-                  <span className="globe-node" style={{ right: '22%', top: '27%', animationDelay: '-0.4s' }} />
-                  <span className="globe-node" style={{ left: '46%', bottom: '22%', animationDelay: '-0.8s' }} />
-                  <span className="globe-node" style={{ right: '12%', bottom: '39%', animationDelay: '-1.2s' }} />
-                </div>
-                <div className="w-[88%] px-4 py-3 rounded-xl border border-[rgba(148,163,184,0.15)] bg-[rgba(15,21,38,0.85)] backdrop-blur-md flex items-center gap-3 relative z-10">
-                  <span className="flex items-center gap-2 text-[12px] text-[#94a3b8] flex-1">
-                    <span className="w-2 h-2 rounded-full bg-[#5278ff]" />
-                    AI visibility (Sample)
-                  </span>
-                  <strong className="text-[18px] font-semibold text-white tabular-nums">71.4%</strong>
-                  <span className="text-[11px] font-medium text-[#4ade80]">+11.6%</span>
-                </div>
-              </div>
-            </article>
-
-            {/* AI Recommendations Card */}
-            <article className="glass-card p-6 sm:p-7 flex flex-col justify-between">
-              <div>
-                <span className="w-9 h-9 rounded-[9px] border border-[rgba(139,92,246,0.24)] bg-[rgba(139,92,246,0.12)] text-[#ae8aff] grid place-items-center">
-                  <FigmaIcon name="spark" size={18} />
-                </span>
-                <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.025em] text-white">
-                  AI Recommendations
-                </h3>
-                <p className="mt-2 text-[13px] leading-[1.68] text-[#94a3b8]">
-                  Prioritized actions backed by evidence, confidence scores, and effort estimates.
-                </p>
-              </div>
-              <div className="mt-5 flex flex-col gap-2.5">
-                {[
-                  { idx: '01', title: 'Strengthen entity signals', meta: 'High impact · 8 pages', conf: '94%' },
-                  { idx: '02', title: 'Expand answer coverage', meta: 'Medium effort · 14 queries', conf: '87%' },
-                ].map((rec) => (
-                  <div
-                    key={rec.idx}
-                    className="p-3 rounded-lg border border-[rgba(148,163,184,0.12)] bg-[rgba(255,255,255,0.025)] flex items-center gap-3"
-                  >
-                    <span className="px-2 py-1 rounded bg-[rgba(139,92,246,0.14)] text-[#a78bfa] text-[10px] font-semibold">
-                      {rec.idx}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <b className="block text-[13px] font-medium text-white truncate">{rec.title}</b>
-                      <small className="text-[11px] text-[#7c89a0]">{rec.meta}</small>
-                    </div>
-                    <span className="text-[12px] font-semibold text-[#a78bfa] tabular-nums">{rec.conf}</span>
-                  </div>
-                ))}
-              </div>
-            </article>
-
-            {/* Controlled AutoPilot Card */}
-            <article className="glass-card p-6 sm:p-7 flex flex-col justify-between">
-              <div>
-                <span className="w-9 h-9 rounded-[9px] border border-[rgba(34,211,238,0.24)] bg-[rgba(34,211,238,0.1)] text-[#5de2f5] grid place-items-center">
-                  <FigmaIcon name="bolt" size={18} />
-                </span>
-                <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.025em] text-white">
-                  Controlled AutoPilot
-                </h3>
-                <p className="mt-2 text-[13px] leading-[1.68] text-[#94a3b8]">
-                  Move from insight to verified deployment with approvals, diff inspection, and rollback built in.
-                </p>
-              </div>
-
-              <div className="mt-6">
-                <div className="flex items-center justify-between text-[11px] font-medium mb-4">
-                  <span className="inline-flex items-center gap-1.5 text-[#55d687]">
-                    <FigmaIcon name="check" size={14} /> Analyze
-                  </span>
-                  <div className="flex-1 h-px mx-3 bg-[rgba(148,163,184,0.18)] relative overflow-hidden pipeline-track" />
-                  <span className="inline-flex items-center gap-1.5 text-[#9eb0ff]">
-                    <FigmaIcon name="spark" size={14} /> Optimize
-                  </span>
-                  <div className="flex-1 h-px mx-3 bg-[rgba(148,163,184,0.18)] relative overflow-hidden pipeline-track" />
-                  <span className="text-[#94a3b8]">Verify</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleOpenDashboard('autopilot')}
-                  className="w-full p-3.5 rounded-lg border border-[rgba(34,197,94,0.18)] bg-[rgba(34,197,94,0.04)] hover:bg-[rgba(34,197,94,0.08)] flex items-center gap-3 text-left transition-colors"
-                >
-                  <span className="w-7 h-7 rounded-full bg-[rgba(34,197,94,0.14)] text-[#52d987] grid place-items-center shrink-0">
-                    <FigmaIcon name="check" size={14} />
-                  </span>
-                  <div className="flex-1">
-                    <b className="block text-[13px] text-white">6 changes awaiting approval</b>
-                    <small className="text-[11px] text-[#7c89a0]">Inspect diffs &amp; rollback snapshots</small>
-                  </div>
-                  <FigmaIcon name="chevron" size={16} className="text-[#94a3b8]" />
-                </button>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* Specialized Engines 4x2 Grid */}
-        <section id="solutions" className="shell py-20">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#708cff] mb-3">
-                SPECIALIZED ENGINES
-              </p>
-              <h2 className="text-[32px] sm:text-[42px] font-semibold tracking-[-0.045em] text-[#f8fafc]">
-                Every surface. One strategy.
-              </h2>
-            </div>
-            <p className="max-w-[430px] text-[14px] leading-[1.68] text-[#94a3b8]">
-              Purpose-built intelligence for every way customers discover, evaluate, and choose your brand.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-[rgba(148,163,184,0.14)]">
-            {ENGINES.map((engine, i) => (
-              <button
-                key={engine.id}
-                type="button"
-                onClick={() => handleOpenDashboard(engine.id)}
-                className="text-left min-h-[240px] p-6 relative border-r border-b border-[rgba(148,163,184,0.14)] hover:bg-[rgba(82,120,255,0.04)] transition-colors flex flex-col justify-between group"
-              >
-                <div className="flex items-start justify-between w-full">
-                  <span className="w-8 h-8 rounded-lg bg-[rgba(82,120,255,0.1)] text-[#839cff] grid place-items-center">
-                    <FigmaIcon name={engine.icon} size={17} />
-                  </span>
-                  <span className="text-[11px] font-mono text-[#475569]">0{i + 1}</span>
-                </div>
-
-                <div className="mt-6">
-                  <h3 className="text-[16px] font-semibold text-white group-hover:text-[#9eb3ff] transition-colors">
-                    {engine.title}
-                  </h3>
-                  <p className="mt-2 text-[12px] leading-[1.65] text-[#8491a6]">
-                    {engine.description}
-                  </p>
-                </div>
-
-                <span className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#8da2f7]">
-                  <span>Explore engine</span>
-                  <FigmaIcon name="arrow" size={13} />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
+        {/* Specialized Engines — 8 Interactive Cards */}
+        <SpecializedEnginesSection onExploreEngine={handleOpenDashboard} />
 
         {/* How It Works */}
         <section id="how" className="shell py-20 text-center">
