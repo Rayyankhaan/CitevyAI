@@ -9,7 +9,8 @@ export async function GET() {
     {
       status: 'ok',
       service: 'citevy-ai',
-      phase: 'phase-1-foundation',
+      phase: 'phase-5-commercial-saas',
+      onboardingReady: diagnostics.onboardingReady,
       timestamp: new Date().toISOString(),
       environment: diagnostics,
     },

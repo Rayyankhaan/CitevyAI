@@ -104,14 +104,21 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       });
 
       setScanStage(2);
-      const data = (await response.json()) as {
+      let data: {
         ok?: boolean;
         websiteId?: string;
         error?: string;
-      };
+        correlationId?: string;
+      } = {};
+      try {
+        data = (await response.json()) as typeof data;
+      } catch {
+        data = {};
+      }
 
       if (!response.ok || !data.ok) {
-        setErrorMsg(data.error ?? 'Failed to save organization and website.');
+        const baseMsg = data.error ?? 'Failed to save organization and website.';
+        setErrorMsg(data.correlationId ? `${baseMsg} (Ref: ${data.correlationId})` : baseMsg);
         setSubmitting(false);
         return;
       }
