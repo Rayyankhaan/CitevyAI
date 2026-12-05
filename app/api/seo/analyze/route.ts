@@ -212,7 +212,9 @@ export async function POST(request: NextRequest) {
   await supabase
     .from('crawl_jobs')
     .update({
-      technical_score: analysis.technicalScore,
+      technical_score: analysis.overallScoreOrNull,
+      category_scores_json: analysis.categoryScores,
+      status_distribution_json: analysis.statusDistribution,
       critical_count: analysis.criticalCount,
       high_count: analysis.highCount,
       medium_count: analysis.mediumCount,
@@ -224,14 +226,17 @@ export async function POST(request: NextRequest) {
     jobId: job.id,
     websiteId: website.id,
     findingsCount: analysis.findings.length,
-    technicalScore: analysis.technicalScore,
+    technicalScore: analysis.overallScoreOrNull,
   });
 
   return NextResponse.json(
     {
       ok: true,
       jobId: job.id,
-      technicalScore: analysis.technicalScore,
+      technicalScore: analysis.overallScoreOrNull,
+      categoryScores: analysis.categoryScores,
+      statusDistribution: analysis.statusDistribution,
+      evidenceSufficiency: analysis.evidenceSufficiency,
       findingsCount: analysis.findings.length,
       recommendationsCount: recommendations.length,
     },

@@ -52,18 +52,25 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
 
   // Content generation & editing state
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
-  const [title, setTitle] = useState(initialTopic || 'Clear Aligners Cost & Timeline');
-  const [topic, setTopic] = useState(initialTopic || 'Clear Aligners Cost & Timeline');
-  const [targetUrl, setTargetUrl] = useState('/treatments/aligners');
+  const [title, setTitle] = useState(
+    initialTopic || (isReadOnlySample ? 'Clear Aligners Cost & Timeline' : '')
+  );
+  const [topic, setTopic] = useState(
+    initialTopic || (isReadOnlySample ? 'Clear Aligners Cost & Timeline' : '')
+  );
+  const [targetUrl, setTargetUrl] = useState(isReadOnlySample ? '/treatments/aligners' : '/');
   const [targetKeyword, setTargetKeyword] = useState('');
   const [searchIntent, setSearchIntent] = useState<'Informational' | 'Commercial' | 'Transactional' | 'Local' | 'Navigational'>('Informational');
   const [format, setFormat] = useState<ContentDraftItem['format']>('AEO Direct Answer');
   const [instructions, setInstructions] = useState('');
   const [draftStatus, setDraftStatus] = useState<'draft' | 'approved' | 'archived'>('draft');
+  const [draftMetadata, setDraftMetadata] = useState<ContentDraftItem['metadata'] | undefined>(undefined);
   const [draftBody, setDraftBody] = useState(
-    `{\n  "@context": "https://schema.org",\n  "@type": "FAQPage",\n  "mainEntity": [{\n    "@type": "Question",\n    "name": "Sample preview draft for ${site.domain}",\n    "acceptedAnswer": {\n      "@type": "Answer",\n      "text": "Sign in to generate and save Gemini drafts grounded in your verified Knowledge Graph."\n    }\n  }]\n}`
+    isReadOnlySample
+      ? `{\n  "@context": "https://schema.org",\n  "@type": "FAQPage",\n  "mainEntity": [{\n    "@type": "Question",\n    "name": "Sample preview draft for ${site.domain}",\n    "acceptedAnswer": {\n      "@type": "Answer",\n      "text": "Sign in to generate and save Gemini drafts grounded in your verified Knowledge Graph."\n    }\n  }]\n}`
+      : ''
   );
-  const [score, setScore] = useState(90);
+  const [score, setScore] = useState(isReadOnlySample ? 90 : 0);
   const [loadingList, setLoadingList] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -132,8 +139,10 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
           setDraftBody(first.body);
           setScore(first.score);
           setDraftStatus(first.status ?? 'draft');
+          setDraftMetadata(first.metadata);
         } else if (mapped.length === 0) {
           setDraftBody('');
+          setDraftMetadata(undefined);
         }
       }
 
@@ -209,6 +218,7 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
     setDraftBody(created.body);
     setScore(created.score);
     setDraftStatus(created.status ?? 'draft');
+    setDraftMetadata(created.metadata);
     setSavedDrafts((prev) => [created, ...prev]);
     await loadVersionsForDraft(created.id);
     onNotify(`Generated and saved ${format} draft (v1).`);
@@ -397,10 +407,10 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
       status: 'Awaiting Approval',
       category: `Studio • ${format}`,
       impact: 'High Impact',
-      confidence: score,
+      confidence: score || 80,
       title: `Review & Stage ${format}: ${title || topic}`,
       inspectorTitle: `${format} Staging`,
-      description: `Prepared in Content Studio for ${site.domain}${targetUrl}. Ready for human approval (CMS dispatch activates in Phase 4).`,
+      description: `Prepared in Content Studio for ${site.domain}${targetUrl}. Held as a human-approved draft until dispatched through an active AutoPilot integration.`,
       target: targetUrl,
       evidence: [
         `Content Studio readiness score: ${score}/100.`,
@@ -802,6 +812,7 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
                           setDraftBody(d.body);
                           setScore(d.score);
                           setDraftStatus(d.status ?? 'draft');
+                          setDraftMetadata(d.metadata);
                         }}
                         className="flex-1 min-w-0 text-left"
                       >
@@ -846,6 +857,45 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
                 </span>
               </div>
             </div>
+
+            {draftMetadata &&
+              (draftMetadata.metaTitle ||
+                draftMetadata.metaDescription ||
+                draftMetadata.recommendedSchemaType ||
+                (draftMetadata.internalLinkTargets?.length ?? 0) > 0) && (
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-3.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
+                  {draftMetadata.metaTitle && (
+                    <div>
+                      <span className="text-[var(--muted-2)] block">Meta Title</span>
+                      <span className="text-[var(--text)] font-medium">{draftMetadata.metaTitle}</span>
+                    </div>
+                  )}
+                  {draftMetadata.recommendedSchemaType && (
+                    <div>
+                      <span className="text-[var(--muted-2)] block">Recommended Schema</span>
+                      <span className="font-mono text-[#8da6ff]">{draftMetadata.recommendedSchemaType}</span>
+                    </div>
+                  )}
+                  {draftMetadata.metaDescription && (
+                    <div className="md:col-span-2">
+                      <span className="text-[var(--muted-2)] block">Meta Description</span>
+                      <span className="text-[var(--muted)]">{draftMetadata.metaDescription}</span>
+                    </div>
+                  )}
+                  {draftMetadata.internalLinkTargets && draftMetadata.internalLinkTargets.length > 0 && (
+                    <div className="md:col-span-2">
+                      <span className="text-[var(--muted-2)] block">Suggested Internal Links (Crawled Pages)</span>
+                      <div className="flex flex-wrap gap-1.5 mt-1">
+                        {draftMetadata.internalLinkTargets.map((u) => (
+                          <span key={u} className="px-2 py-0.5 rounded bg-[var(--elevated)] border border-[var(--line)] font-mono text-[10.5px] text-[#8da6ff]">
+                            {u}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
             <textarea
               rows={14}

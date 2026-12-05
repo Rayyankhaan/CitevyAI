@@ -103,6 +103,36 @@ export async function POST(request: NextRequest) {
   const defaultCompetitors = (competitors ?? []).map((c) => String(c.domain));
   const modelId = parsed.data.modelId || provider.getDefaultModel();
 
+  // Prevent duplicate active AI visibility runs on the same website
+  const { data: activeRuns } = await supabase
+    .from('ai_visibility_runs')
+    .select('id, status, started_at, run_at')
+    .eq('website_id', website.id)
+    .in('status', ['queued', 'running']);
+
+  const staleCutoffMs = Date.now() - 15 * 60_000;
+  for (const activeRun of activeRuns ?? []) {
+    const ts = Date.parse(String(activeRun.started_at ?? activeRun.run_at));
+    if (Number.isFinite(ts) && ts < staleCutoffMs) {
+      await supabase
+        .from('ai_visibility_runs')
+        .update({
+          status: 'failed',
+          completed_at: new Date().toISOString(),
+          error_message: 'Previous AI visibility run timed out after 15 minutes.',
+        })
+        .eq('id', activeRun.id);
+    } else {
+      return NextResponse.json(
+        {
+          error: 'An AI visibility sampling run is already active for this website.',
+          activeRunId: activeRun.id,
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const { data: runRow, error: runErr } = await supabase
     .from('ai_visibility_runs')
     .insert({
@@ -125,6 +155,13 @@ export async function POST(request: NextRequest) {
     })
     .select('id, status, total_prompts, run_at')
     .single();
+
+  if (runErr?.code === '23505') {
+    return NextResponse.json(
+      { error: 'An AI visibility sampling run is already active for this website.' },
+      { status: 409 }
+    );
+  }
 
   if (runErr || !runRow) {
     serverLog('error', 'visibility.create_run_failed', {

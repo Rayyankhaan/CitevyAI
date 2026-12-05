@@ -199,31 +199,100 @@ export async function persistCrawlResults(params: {
     }
   }
 
-  // 5. Persist SEO Findings (replace any findings for this crawl_job_id to remain idempotent)
+  // 5. Persist SEO Findings safely across sequential crawls
+  const newFindingKeys = new Set(
+    analysis.findings.map((f) => `${f.ruleId}::${f.affectedUrl ?? '__site__'}`)
+  );
+
+  // Load prior open findings for this website (from earlier crawls) to mark recurring vs verified_fixed vs uninspected
+  const { data: priorOpenFindings } = await supabase
+    .from('seo_findings')
+    .select('id, rule_id, affected_url, crawl_job_id')
+    .eq('website_id', websiteId)
+    .neq('crawl_job_id', crawlJobId)
+    .eq('status', 'open');
+
+  const priorOpenKeys = new Set(
+    (priorOpenFindings ?? []).map((f) => `${f.rule_id}::${f.affected_url ?? '__site__'}`)
+  );
+
   await supabase.from('seo_findings').delete().eq('crawl_job_id', crawlJobId);
 
   if (analysis.findings.length > 0) {
-    const findingRows = analysis.findings.map((f) => ({
-      organization_id: organizationId,
-      website_id: websiteId,
-      crawl_job_id: crawlJobId,
-      crawled_page_id: f.affectedUrl ? pageIdByUrl.get(f.affectedUrl) ?? null : null,
-      rule_id: f.ruleId,
-      engine: f.engine,
-      category: f.category,
-      severity: f.severity,
-      title: f.title,
-      description: f.description,
-      affected_url: f.affectedUrl,
-      evidence: f.evidence,
-      recommended_fix: f.recommendedFix,
-      confidence: f.confidence,
-      status: 'open',
-    }));
+    const findingRows = analysis.findings.map((f) => {
+      const k = `${f.ruleId}::${f.affectedUrl ?? '__site__'}`;
+      return {
+        organization_id: organizationId,
+        website_id: websiteId,
+        crawl_job_id: crawlJobId,
+        crawled_page_id: f.affectedUrl ? pageIdByUrl.get(f.affectedUrl) ?? null : null,
+        rule_id: f.ruleId,
+        engine: f.engine,
+        category: f.category,
+        severity: f.severity,
+        title: f.title,
+        description: f.description,
+        affected_url: f.affectedUrl,
+        evidence: f.evidence,
+        recommended_fix: f.recommendedFix,
+        confidence: f.confidence,
+        status: 'open',
+        verification_status: priorOpenKeys.has(k) ? 'verified_open' : 'unverified',
+      };
+    });
 
     const { error: findErr } = await supabase.from('seo_findings').insert(findingRows);
     if (findErr) {
       throw new Error(`Failed to persist SEO findings: ${findErr.message}`);
+    }
+  }
+
+  // Update prior open findings safely: only resolve if their URL WAS cleanly inspected in this crawl
+  if ((priorOpenFindings ?? []).length > 0) {
+    const { isPageCleanlyInspectedForRule } = await import('./crawlComparison');
+    const inspectedByUrl = new Map(
+      crawlResult.pages.map((p) => [
+        p.url,
+        { url: p.url, http_status: p.httpStatus, blocked_by_robots: p.blockedByRobots },
+      ])
+    );
+
+    const verifiedFixedIds: string[] = [];
+    const uninspectedIds: string[] = [];
+
+    for (const oldF of priorOpenFindings ?? []) {
+      const k = `${oldF.rule_id}::${oldF.affected_url ?? '__site__'}`;
+      if (newFindingKeys.has(k)) continue;
+      const check = isPageCleanlyInspectedForRule(
+        oldF.affected_url ? String(oldF.affected_url) : null,
+        inspectedByUrl,
+        String(oldF.rule_id)
+      );
+      if (check.inspected) {
+        verifiedFixedIds.push(String(oldF.id));
+      } else {
+        uninspectedIds.push(String(oldF.id));
+      }
+    }
+
+    if (verifiedFixedIds.length > 0) {
+      await supabase
+        .from('seo_findings')
+        .update({
+          status: 'resolved',
+          verification_status: 'verified_fixed',
+          resolved_in_crawl_job_id: crawlJobId,
+        })
+        .in('id', verifiedFixedIds);
+    }
+
+    if (uninspectedIds.length > 0) {
+      await supabase
+        .from('seo_findings')
+        .update({
+          verification_status: 'uninspected_in_latest_crawl',
+        })
+        .in('id', uninspectedIds);
     }
   }
 
@@ -275,6 +344,16 @@ export async function persistCrawlResults(params: {
     })
     .eq('id', websiteId);
 
+  const { data: prevJob } = await supabase
+    .from('crawl_jobs')
+    .select('technical_score')
+    .eq('website_id', websiteId)
+    .eq('status', 'completed')
+    .neq('id', crawlJobId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
   const robotsSummary = {
     found: crawlResult.robots.found,
     fetchStatus: crawlResult.robots.fetchStatus,
@@ -288,15 +367,22 @@ export async function persistCrawlResults(params: {
     totalUrlsDiscovered: crawlResult.sitemapUrls.length,
   };
 
+  const finalStatus = crawlResult.cancelled ? 'cancelled' : 'completed';
+
   const { error: jobUpdateErr } = await supabase
     .from('crawl_jobs')
     .update({
-      status: 'completed',
+      status: finalStatus,
       pages_discovered: crawlResult.pagesDiscovered,
       pages_crawled: crawlResult.pagesCrawled,
+      pages_failed: crawlResult.pagesFailed,
       pages_queued: 0,
       errors_count: crawlResult.errorsCount,
-      technical_score: analysis.technicalScore,
+      duration_ms: crawlResult.durationMs,
+      status_distribution_json: analysis.statusDistribution,
+      category_scores_json: analysis.categoryScores,
+      previous_score: prevJob?.technical_score ?? null,
+      technical_score: analysis.overallScoreOrNull,
       critical_count: analysis.criticalCount,
       high_count: analysis.highCount,
       medium_count: analysis.mediumCount,
@@ -304,7 +390,7 @@ export async function persistCrawlResults(params: {
       robots_summary: robotsSummary,
       sitemap_summary: sitemapSummary,
       completed_at: crawlResult.completedAt,
-      error_message: null,
+      error_message: crawlResult.cancelled ? 'Cancelled by user.' : null,
     })
     .eq('id', crawlJobId);
 
@@ -315,14 +401,16 @@ export async function persistCrawlResults(params: {
   await supabase.from('audit_logs').insert({
     organization_id: organizationId,
     actor_user_id: actorUserId ?? null,
-    event_type: 'crawl.completed',
+    event_type: crawlResult.cancelled ? 'crawl.cancelled' : 'crawl.completed',
     resource_type: 'crawl_job',
     resource_id: crawlJobId,
     metadata: {
       website_id: websiteId,
       domain: crawlResult.domain,
       pages_crawled: crawlResult.pagesCrawled,
-      technical_score: analysis.technicalScore,
+      pages_failed: crawlResult.pagesFailed,
+      duration_ms: crawlResult.durationMs,
+      technical_score: analysis.overallScoreOrNull,
       findings_count: analysis.findings.length,
     },
   });

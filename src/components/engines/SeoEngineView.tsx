@@ -28,6 +28,31 @@ interface SeoEngineViewProps {
   onNotify?: (msg: string) => void;
 }
 
+interface CompareFindingRow {
+  id?: string;
+  rule_id: string;
+  category: string;
+  severity: string;
+  title: string;
+  affected_url: string | null;
+  uninspectedReason?: string;
+}
+
+interface CrawlComparePayload {
+  scoreDelta: number | null;
+  pagesDelta: number;
+  newlyDiscovered: CompareFindingRow[];
+  resolved: CompareFindingRow[];
+  persisting: CompareFindingRow[];
+  uninspected: CompareFindingRow[];
+  summary: {
+    newlyDiscoveredCount: number;
+    resolvedCount: number;
+    persistingCount: number;
+    uninspectedCount: number;
+  };
+}
+
 const SEVERITY_BADGE_MAP: Record<string, string> = {
   Critical: 'bg-[rgba(239,68,68,0.16)] text-[#fca5a5]',
   High: 'bg-[rgba(249,115,22,0.16)] text-[#fdba74]',
@@ -37,6 +62,23 @@ const SEVERITY_BADGE_MAP: Record<string, string> = {
   Info: 'bg-[rgba(82,120,255,0.14)] text-[#93c5fd]',
   Healthy: 'bg-[rgba(34,197,94,0.14)] text-[#4ade80]',
 };
+
+function verificationStatusBadge(v?: string) {
+  switch (v) {
+    case 'verified_fixed':
+      return { label: 'Verified Fixed', cls: 'bg-[rgba(34,197,94,0.14)] text-[#4ade80]' };
+    case 'verified_open':
+      return { label: 'Verified Open', cls: 'bg-[rgba(245,158,11,0.14)] text-[#fbbf24]' };
+    case 'still_failing':
+      return { label: 'Still Failing', cls: 'bg-[rgba(239,68,68,0.14)] text-[#fca5a5]' };
+    case 'manual_completed':
+      return { label: 'Done Manually', cls: 'bg-[rgba(56,189,248,0.14)] text-[#7dd3fc]' };
+    case 'uninspected_in_latest_crawl':
+      return { label: 'Uninspected', cls: 'bg-[rgba(148,163,184,0.16)] text-[#cbd5e1]' };
+    default:
+      return null;
+  }
+}
 
 export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   site,
@@ -54,13 +96,19 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   const [selectedSamplePage, setSelectedSamplePage] = useState<TechnicalPageRow | null>(TECHNICAL_PAGES[0]);
 
   // Live mode state
-  const [liveTab, setLiveTab] = useState<'findings' | 'pages' | 'robots-sitemap' | 'recommendations'>('findings');
+  const [liveTab, setLiveTab] = useState<
+    'findings' | 'pages' | 'robots-sitemap' | 'recommendations' | 'compare'
+  >('findings');
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [loadingList, setLoadingList] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [history, setHistory] = useState<LiveCrawlJobSummary[]>(
-    site.latestCrawlJob ? [site.latestCrawlJob] : []
+    site.crawlHistory && site.crawlHistory.length > 0
+      ? site.crawlHistory
+      : site.latestCrawlJob
+      ? [site.latestCrawlJob]
+      : []
   );
   const [activeJob, setActiveJob] = useState<LiveCrawlJobSummary | null>(site.latestCrawlJob ?? null);
   const [selectedJobId, setSelectedJobId] = useState<string>(site.latestCrawlJob?.id ?? '');
@@ -68,13 +116,20 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   // Crawl config drawer/panel
   const [configOpen, setConfigOpen] = useState(false);
   const [startingCrawl, setStartingCrawl] = useState(false);
+  const [cancellingCrawl, setCancellingCrawl] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
-  const [maxPages, setMaxPages] = useState(Math.min(25, organizationPagesLimit || 25));
-  const [maxDepth, setMaxDepth] = useState(3);
+  const [maxPages, setMaxPages] = useState(
+    Math.min(site.crawlConfig?.maxPages ?? 25, organizationPagesLimit || 25)
+  );
+  const [maxDepth, setMaxDepth] = useState(site.crawlConfig?.maxDepth ?? 3);
   const [timeoutMs, setTimeoutMs] = useState(8000);
   const [userAgent, setUserAgent] = useState<string>(BRAND.crawlerUserAgent);
-  const [respectRobotsTxt, setRespectRobotsTxt] = useState(true);
-  const [checkExternalLinks, setCheckExternalLinks] = useState(true);
+  const [respectRobotsTxt, setRespectRobotsTxt] = useState(
+    site.crawlConfig?.respectRobotsTxt ?? true
+  );
+  const [checkExternalLinks, setCheckExternalLinks] = useState(
+    site.crawlConfig?.checkExternalLinks ?? true
+  );
 
   // Live data collections
   const [findings, setFindings] = useState<LiveSeoFinding[]>([]);
@@ -92,6 +147,14 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   const [robotsAnalysis, setRobotsAnalysis] = useState<LiveRobotsAnalysis | null>(null);
   const [sitemapAnalyses, setSitemapAnalyses] = useState<LiveSitemapAnalysis[]>([]);
   const [recommendations, setRecommendations] = useState<LiveRecommendation[]>([]);
+  const [rejectingRecId, setRejectingRecId] = useState<string | null>(null);
+  const [rejectReasonText, setRejectReasonText] = useState('');
+
+  // Compare crawls state
+  const [compareBaseJobId, setCompareBaseJobId] = useState<string>('');
+  const [compareTargetJobId, setCompareTargetJobId] = useState<string>('');
+  const [comparingCrawls, setComparingCrawls] = useState(false);
+  const [compareResult, setCompareResult] = useState<CrawlComparePayload | null>(null);
 
   const pageSize = 20;
 
@@ -120,6 +183,11 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
       setActiveJob(target);
       if (target && !selectedJobId) {
         setSelectedJobId(target.id);
+      }
+      const completed = jobs.filter((j) => j.status === 'completed');
+      if (completed.length >= 2) {
+        setCompareTargetJobId((prev) => prev || completed[0].id);
+        setCompareBaseJobId((prev) => prev || completed[1].id);
       }
     } catch {
       setErrorMsg('Network error loading live SEO overview.');
@@ -191,6 +259,9 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
     setRobotsAnalysis(null);
     setSitemapAnalyses([]);
     setRecommendations([]);
+    setCompareResult(null);
+    setCompareBaseJobId('');
+    setCompareTargetJobId('');
     setFindingsPage(1);
     setPagesPage(1);
   }, [site.id, site.latestCrawlJob]);
@@ -225,15 +296,21 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
         setActiveJob(updated);
         setHistory((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
 
-        if (updated.status === 'completed' || updated.status === 'failed') {
+        if (
+          updated.status === 'completed' ||
+          updated.status === 'failed' ||
+          updated.status === 'cancelled'
+        ) {
           window.clearInterval(timer);
           await loadLiveOverview();
           await loadJobDetails(updated.id);
           if (updated.status === 'completed') {
             onCrawlCompleted?.(updated);
             onNotify?.(
-              `Live crawl finished for ${site.domain}: ${updated.pages_crawled} pages, score ${updated.technical_score ?? '--'}/100.`
+              `Live crawl finished for ${site.domain}: ${updated.pages_crawled} pages, score ${updated.technical_score ?? 'Not enough data'}/100.`
             );
+          } else if (updated.status === 'cancelled') {
+            onNotify?.(`Crawl cancelled for ${site.domain} (${updated.pages_crawled} pages saved).`);
           } else {
             onNotify?.(`Crawl failed for ${site.domain}: ${updated.error_message ?? 'Unknown error'}`);
           }
@@ -301,6 +378,32 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
     }
   };
 
+  const handleCancelCrawl = async () => {
+    if (!activeJob || cancellingCrawl) return;
+    setCancellingCrawl(true);
+    try {
+      const res = await fetch('/api/crawl', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: activeJob.id, action: 'cancel' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify?.(data.error ?? 'Failed to cancel crawl.');
+        return;
+      }
+      setActiveJob((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
+      setHistory((prev) =>
+        prev.map((j) => (j.id === activeJob.id ? { ...j, status: 'cancelled' } : j))
+      );
+      onNotify?.('Cancellation requested. Active pages stopped cleanly.');
+    } catch {
+      onNotify?.('Network error cancelling crawl.');
+    } finally {
+      setCancellingCrawl(false);
+    }
+  };
+
   const handleReanalyze = async () => {
     if (isReadOnlySample || !selectedJobId) return;
     setReanalyzing(true);
@@ -318,11 +421,45 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
       }
       await loadLiveOverview();
       await loadJobDetails(selectedJobId);
-      onNotify?.(`Re-analyzed ${site.domain}: ${data.findingsCount} findings (Score ${data.technicalScore}/100).`);
+      onNotify?.(
+        `Re-analyzed ${site.domain}: ${data.findingsCount} findings (Score ${
+          data.overallScoreOrNull !== null ? `${data.overallScoreOrNull}/100` : 'Not enough data'
+        }).`
+      );
     } catch {
       setErrorMsg('Network error re-running analyzer.');
     } finally {
       setReanalyzing(false);
+    }
+  };
+
+  const handleRunComparison = async () => {
+    if (!compareBaseJobId || !compareTargetJobId) {
+      onNotify?.('Select two completed crawls to compare.');
+      return;
+    }
+    if (compareBaseJobId === compareTargetJobId) {
+      onNotify?.('Choose two different crawl runs to compare.');
+      return;
+    }
+    setComparingCrawls(true);
+    try {
+      const res = await fetch(
+        `/api/crawl/compare?websiteId=${encodeURIComponent(site.id)}&baseJobId=${encodeURIComponent(
+          compareBaseJobId
+        )}&compareJobId=${encodeURIComponent(compareTargetJobId)}`,
+        { cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify?.(data.error ?? 'Failed to compare crawl runs.');
+        return;
+      }
+      setCompareResult(data.comparison ?? null);
+    } catch {
+      onNotify?.('Network error comparing crawl runs.');
+    } finally {
+      setComparingCrawls(false);
     }
   };
 
@@ -351,23 +488,33 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
     }
   };
 
-  const handleUpdateRecommendationStatus = async (
+  const handleRecommendationAction = async (
     recId: string,
-    status: 'pending' | 'approved' | 'dismissed' | 'completed'
+    payload: {
+      action?: 'approve' | 'reject' | 'mark_manual_done' | 'verify_via_crawl';
+      status?: 'pending' | 'approved' | 'dismissed' | 'completed';
+      rejectedReason?: string;
+    }
   ) => {
     try {
       const res = await fetch(`/api/recommendations/${encodeURIComponent(recId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(payload),
       });
       const d = await res.json();
       if (!res.ok) {
         onNotify?.(d.error ?? 'Failed to update recommendation.');
         return;
       }
-      setRecommendations((prev) => prev.map((r) => (r.id === recId ? { ...r, status } : r)));
-      onNotify?.(`Recommendation marked as ${status}.`);
+      if (d.recommendation) {
+        setRecommendations((prev) =>
+          prev.map((r) => (r.id === recId ? { ...r, ...d.recommendation } : r))
+        );
+      }
+      setRejectingRecId(null);
+      setRejectReasonText('');
+      onNotify?.(d.message ?? `Recommendation updated (${d.recommendation?.status ?? 'done'}).`);
     } catch {
       onNotify?.('Network error updating recommendation.');
     }
@@ -389,11 +536,36 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
       title: `${finding.title}${finding.affected_url ? ` on ${finding.affected_url}` : ''}`,
       inspectorTitle: finding.title,
       description: finding.recommended_fix,
-      target: 'CMS Draft Queue (Phase 4 execution)',
+      target: finding.affected_url ?? `https://${site.domain}/`,
       evidence: finding.evidence.length > 0 ? finding.evidence : [finding.description],
       diff: [
         `- <!-- Finding: ${finding.rule_id} (${finding.severity}) -->`,
         `+ <!-- Recommended fix: ${finding.recommended_fix} -->`,
+      ],
+    });
+  };
+
+  const handleStageRecommendation = (rec: LiveRecommendation) => {
+    const newId = `ap-rec-${Date.now().toString().slice(-4)}`;
+    onQueueFix({
+      id: newId,
+      code: `#${newId.toUpperCase()}`,
+      siteId: site.id,
+      status: 'Awaiting Approval',
+      category: `SEO • ${rec.engine}`,
+      impact:
+        rec.severity === 'Critical' || rec.severity === 'High'
+          ? 'High Impact'
+          : 'Medium Impact',
+      confidence: rec.confidence,
+      title: rec.title,
+      inspectorTitle: rec.title,
+      description: rec.suggested_action ?? rec.summary,
+      target: rec.affected_pages[0] ?? `https://${site.domain}/`,
+      evidence: rec.evidence.length > 0 ? rec.evidence : [rec.summary],
+      diff: [
+        `- <!-- Current issue: ${rec.problem ?? rec.summary} -->`,
+        `+ <!-- Action: ${rec.suggested_action ?? rec.implementation_guidance ?? rec.summary} -->`,
       ],
     });
   };
@@ -409,7 +581,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   }, [sampleSeverityFilter, searchQuery]);
 
   // ============================================================================
-  // RENDER READ-ONLY SAMPLE PREVIEW MODE (Preserves exact Figma Make sample)
+  // RENDER READ-ONLY SAMPLE PREVIEW MODE
   // ============================================================================
   if (isReadOnlySample) {
     return (
@@ -615,6 +787,17 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
       )
     : 0;
 
+  const completedHistory = history.filter((j) => j.status === 'completed');
+  const categoryScores = activeJob?.category_scores_json;
+  const statusDist = activeJob?.status_distribution_json;
+
+  const techScoreDisplay =
+    activeJob?.technical_score !== null && activeJob?.technical_score !== undefined
+      ? `${activeJob.technical_score}/100`
+      : activeJob && activeJob.status === 'completed'
+      ? 'Not enough data'
+      : 'Not Crawled';
+
   return (
     <div className="max-w-[1370px] w-full mx-auto px-4 sm:px-7 py-6 sm:py-7 flex flex-col gap-5 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -623,12 +806,21 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
             <span>Growth Engines</span>
             <FigmaIcon name="chevron" size={11} />
             <span>SEO Engine</span>
+            <span
+              className={`ml-2 px-2 py-0.5 rounded text-[9.5px] font-semibold uppercase tracking-normal ${
+                site.verificationStatus === 'verified'
+                  ? 'bg-[rgba(34,197,94,0.14)] text-[#4ade80]'
+                  : 'bg-[rgba(245,158,11,0.14)] text-[#fbbf24]'
+              }`}
+            >
+              {site.verificationStatus === 'verified' ? 'Domain Verified' : 'Domain Unverified'}
+            </span>
           </div>
           <h1 className="mt-1.5 text-[22px] sm:text-[24px] font-semibold tracking-[-0.035em] text-[var(--text)]">
             SEO Engine
           </h1>
           <p className="mt-1 text-[13px] text-[var(--muted)]">
-            Live SSRF-hardened website crawl, robots.txt &amp; sitemap validation, and technical diagnostics for{' '}
+            Live SSRF-hardened website crawl, robots.txt &amp; sitemap validation, and crawl diff diagnostics for{' '}
             <span className="font-mono text-[var(--text)]">{site.domain}</span>.
           </p>
         </div>
@@ -759,7 +951,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                   checked={respectRobotsTxt}
                   onChange={(e) => setRespectRobotsTxt(e.target.checked)}
                 />
-                <span>Respect robots.txt Disallow directives</span>
+                <span>Respect robots.txt Disallow &amp; Crawl-delay</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -791,16 +983,26 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
         </div>
       )}
 
-      {/* Active Live Crawl Progress Banner */}
+      {/* Active Live Crawl Progress Banner with Cooperative Cancel */}
       {isJobRunning && activeJob && (
         <div className="glass-card p-4 border border-[rgba(82,120,255,0.35)] flex flex-col gap-2.5">
-          <div className="flex items-center justify-between text-[12.5px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
             <span className="font-semibold text-[var(--text)]">
               Crawl {activeJob.status === 'queued' ? 'Queued' : 'Running'}: {site.domain}
             </span>
-            <span className="font-mono text-[#8da6ff] tabular-nums">
-              {activeJob.pages_crawled} crawled · {activeJob.pages_discovered} discovered · {activeJob.errors_count} errors
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[#8da6ff] tabular-nums">
+                {activeJob.pages_crawled} crawled · {activeJob.pages_discovered} discovered · {activeJob.errors_count} errors
+              </span>
+              <button
+                type="button"
+                disabled={cancellingCrawl}
+                onClick={handleCancelCrawl}
+                className="h-7 px-2.5 rounded-md border border-[rgba(239,68,68,0.4)] bg-[rgba(239,68,68,0.12)] text-[11px] font-semibold text-[#fca5a5] hover:bg-[rgba(239,68,68,0.2)] disabled:opacity-50"
+              >
+                {cancellingCrawl ? 'Cancelling...' : 'Cancel Crawl'}
+              </button>
+            </div>
           </div>
           <div className="h-2 rounded-full bg-[var(--line)] overflow-hidden">
             <div
@@ -821,7 +1023,11 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
         }
         subtitle={
           activeJob
-            ? `Score: ${activeJob.technical_score ?? '--'}/100 · ${activeJob.pages_crawled} pages crawled · ${totalIssuesCount} findings`
+            ? `Score: ${techScoreDisplay} · ${activeJob.pages_crawled} pages crawled (${
+                activeJob.pages_failed ?? 0
+              } failed) · ${totalIssuesCount} findings${
+                activeJob.duration_ms ? ` · ${(activeJob.duration_ms / 1000).toFixed(1)}s` : ''
+              }`
             : 'Click "Start Live Crawl" to fetch robots.txt, sitemaps, and HTML pages.'
         }
         isLiveConnected={Boolean(activeJob && activeJob.status === 'completed')}
@@ -832,9 +1038,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
         {[
           {
             label: 'Technical SEO Score',
-            val: activeJob?.technical_score !== null && activeJob?.technical_score !== undefined
-              ? `${activeJob.technical_score}/100`
-              : 'Not Crawled',
+            val: techScoreDisplay,
             delta: activeJob ? `${activeJob.pages_crawled} pages crawled` : 'Run first crawl',
             bars: [45, 58, 64, 72, 78, 84, 88, activeJob?.technical_score ?? 40],
           },
@@ -871,6 +1075,68 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
         ))}
       </section>
 
+      {/* 6-Category Sub-Scores & HTTP Status Distribution Breakdown */}
+      {(categoryScores || statusDist) && (
+        <section className="glass-card p-5 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted-2)]">
+                SCORING METHODOLOGY &amp; CATEGORY BREAKDOWN
+              </span>
+              <h2 className="text-[14.5px] font-semibold text-[var(--text)]">
+                Deterministic category scores &amp; HTTP status distribution
+              </h2>
+            </div>
+            <span className="text-[11px] text-[var(--muted-2)]">
+              On-site crawl heuristic only — does not measure Google rankings or PageRank.
+            </span>
+          </div>
+
+          {categoryScores && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {[
+                { label: 'Crawlability (20%)', val: categoryScores.crawlability },
+                { label: 'Indexability (20%)', val: categoryScores.indexability },
+                { label: 'Metadata (20%)', val: categoryScores.metadata },
+                { label: 'Content Struct (15%)', val: categoryScores.contentStructure },
+                { label: 'Internal Links (10%)', val: categoryScores.internalLinking },
+                { label: 'Tech Health (15%)', val: categoryScores.technicalHealth },
+              ].map((cat) => (
+                <div key={cat.label} className="rounded-lg border border-[var(--line)] bg-[var(--glass)] p-3">
+                  <span className="block text-[10.5px] text-[var(--muted)]">{cat.label}</span>
+                  <b className="mt-1 block font-mono text-[16px] text-[var(--text)] tabular-nums">
+                    {cat.val !== null ? `${cat.val}/100` : 'Insufficient'}
+                  </b>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-[var(--line)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        (cat.val ?? 0) >= 80
+                          ? 'bg-[#39cb70]'
+                          : (cat.val ?? 0) >= 55
+                          ? 'bg-[#fbbf24]'
+                          : 'bg-[#f87171]'
+                      }`}
+                      style={{ width: `${cat.val ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {statusDist && (
+            <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-mono text-[var(--muted)] pt-2 border-t border-[var(--line)]">
+              <span className="text-[#4ade80]">2xx OK: {statusDist.status2xx}</span>
+              <span className="text-[#93c5fd]">3xx Redirect: {statusDist.status3xx}</span>
+              <span className="text-[#fbbf24]">4xx Client Err: {statusDist.status4xx}</span>
+              <span className="text-[#fca5a5]">5xx Server Err: {statusDist.status5xx}</span>
+              <span className="text-[#fca5a5]">Transport/Timeout (0): {statusDist.transportError}</span>
+              <span className="text-[var(--muted-2)]">Robots Blocked: {statusDist.blockedByRobots}</span>
+            </div>
+          )}
+        </section>
+      )}
+
       {!activeJob && !loadingOverview ? (
         <EmptyStateCard
           icon="troubleshoot"
@@ -889,6 +1155,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                 { id: 'pages', label: `Crawled Pages (${pagesTotal})` },
                 { id: 'robots-sitemap', label: 'Robots & Sitemaps' },
                 { id: 'recommendations', label: `Recommendations (${recommendations.length})` },
+                { id: 'compare', label: 'Compare Crawls' },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -968,37 +1235,47 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                         <th className="px-4 py-3 font-medium">Finding</th>
                         <th className="px-4 py-3 font-medium">Category</th>
                         <th className="px-4 py-3 font-medium">Severity</th>
-                        <th className="px-4 py-3 font-medium">State</th>
+                        <th className="px-4 py-3 font-medium">Verification &amp; State</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--line)]">
-                      {findings.map((f) => (
-                        <tr
-                          key={f.id}
-                          onClick={() => setSelectedFinding(f)}
-                          className={`cursor-pointer transition-colors hover:bg-[var(--glass-hover)] ${
-                            selectedFinding?.id === f.id ? 'bg-[rgba(82,120,255,0.08)]' : ''
-                          }`}
-                        >
-                          <td className="px-4 py-3">
-                            <b className="block text-[12.5px] font-medium text-[var(--text)]">{f.title}</b>
-                            <span className="font-mono text-[11px] text-[var(--muted-2)] break-all">
-                              {f.affected_url ?? site.domain}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-[11.5px] capitalize text-[var(--muted)]">
-                            {f.category.replace('_', ' ')}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${SEVERITY_BADGE_MAP[f.severity] ?? SEVERITY_BADGE_MAP.Medium}`}>
-                              {f.severity}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-[11.5px] capitalize text-[var(--muted)]">
-                            {f.status}
-                          </td>
-                        </tr>
-                      ))}
+                      {findings.map((f) => {
+                        const vBadge = verificationStatusBadge(f.verification_status);
+                        return (
+                          <tr
+                            key={f.id}
+                            onClick={() => setSelectedFinding(f)}
+                            className={`cursor-pointer transition-colors hover:bg-[var(--glass-hover)] ${
+                              selectedFinding?.id === f.id ? 'bg-[rgba(82,120,255,0.08)]' : ''
+                            }`}
+                          >
+                            <td className="px-4 py-3">
+                              <b className="block text-[12.5px] font-medium text-[var(--text)]">{f.title}</b>
+                              <span className="font-mono text-[11px] text-[var(--muted-2)] break-all">
+                                {f.affected_url ?? site.domain}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-[11.5px] capitalize text-[var(--muted)]">
+                              {f.category.replace('_', ' ')}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${SEVERITY_BADGE_MAP[f.severity] ?? SEVERITY_BADGE_MAP.Medium}`}>
+                                {f.severity}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-[11.5px] capitalize text-[var(--muted)]">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{f.status}</span>
+                                {vBadge && (
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${vBadge.cls}`}>
+                                    {vBadge.label}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                   {findingsTotal > pageSize && (
@@ -1097,7 +1374,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                       className="w-full h-9 rounded-[9px] rp-btn-primary inline-flex items-center justify-center gap-2 text-[12px] font-semibold"
                     >
                       <FigmaIcon name="bolt" size={14} />
-                      <span>Queue Draft in AutoPilot</span>
+                      <span>Stage Draft in AutoPilot</span>
                     </button>
                   </aside>
                 )}
@@ -1220,6 +1497,10 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                         {selectedLivePage.title ?? 'Missing'}
                       </div>
                       <div>
+                        <strong className="text-[var(--text)]">Meta Desc ({selectedLivePage.meta_description?.length ?? 0}):</strong>{' '}
+                        {selectedLivePage.meta_description ?? 'Missing'}
+                      </div>
+                      <div>
                         <strong className="text-[var(--text)]">Canonical:</strong>{' '}
                         <span className="font-mono text-[11px] break-all">
                           {selectedLivePage.canonical_url ?? 'Missing'}
@@ -1236,7 +1517,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                     </div>
 
                     <div className="rounded-lg border border-[var(--line)] bg-[var(--glass)] p-2.5 text-[11px] text-[var(--muted-2)]">
-                      Core Web Vitals (LCP / CLS / INP) are left unmeasured during HTML crawls and require future PageSpeed Insights / CrUX integration.
+                      Core Web Vitals (LCP / CLS / INP) are left unmeasured during HTML crawls and require PageSpeed Insights / CrUX integration.
                     </div>
                   </aside>
                 )}
@@ -1327,6 +1608,181 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
                 )}
               </div>
             </div>
+          ) : liveTab === 'compare' ? (
+            <div className="glass-card p-5 flex flex-col gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted-2)]">
+                    RE-CRAWL VERIFICATION &amp; CRAWL DIFF
+                  </span>
+                  <h2 className="mt-1 text-[15px] font-semibold text-[var(--text)]">
+                    Compare two completed crawl runs
+                  </h2>
+                  <p className="text-[12px] text-[var(--muted)]">
+                    Prior findings are only marked Verified Resolved when their URL was cleanly inspected in the later crawl without HTTP 0, 5xx, or robots blocks.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Baseline crawl"
+                    value={compareBaseJobId}
+                    onChange={(e) => setCompareBaseJobId(e.target.value)}
+                    className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--glass)] text-[12px] text-[var(--text)]"
+                  >
+                    <option value="">Baseline crawl...</option>
+                    {completedHistory.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {new Date(h.created_at).toLocaleString()} ({h.pages_crawled}p, {h.technical_score ?? 'N/A'}/100)
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[12px] text-[var(--muted)]">vs</span>
+                  <select
+                    aria-label="Comparison crawl"
+                    value={compareTargetJobId}
+                    onChange={(e) => setCompareTargetJobId(e.target.value)}
+                    className="h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--glass)] text-[12px] text-[var(--text)]"
+                  >
+                    <option value="">Latest crawl...</option>
+                    {completedHistory.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {new Date(h.created_at).toLocaleString()} ({h.pages_crawled}p, {h.technical_score ?? 'N/A'}/100)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={comparingCrawls || completedHistory.length < 2}
+                    onClick={handleRunComparison}
+                    className="h-9 px-4 rounded-lg rp-btn-primary text-[12px] font-semibold disabled:opacity-50"
+                  >
+                    {comparingCrawls ? 'Comparing...' : 'Run Comparison'}
+                  </button>
+                </div>
+              </div>
+
+              {completedHistory.length < 2 ? (
+                <div className="p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--glass)] text-[12.5px] text-[var(--muted)]">
+                  At least two completed crawls are required to run a before/after comparison. Run another crawl after deploying fixes.
+                </div>
+              ) : compareResult ? (
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                    {[
+                      {
+                        label: 'Score Delta',
+                        val:
+                          compareResult.scoreDelta !== null
+                            ? `${compareResult.scoreDelta >= 0 ? '+' : ''}${compareResult.scoreDelta} pts`
+                            : 'N/A',
+                      },
+                      {
+                        label: 'Pages Delta',
+                        val: `${compareResult.pagesDelta >= 0 ? '+' : ''}${compareResult.pagesDelta}`,
+                      },
+                      { label: 'Verified Resolved', val: `${compareResult.summary.resolvedCount}` },
+                      { label: 'Newly Discovered', val: `${compareResult.summary.newlyDiscoveredCount}` },
+                      { label: 'Persisting Open', val: `${compareResult.summary.persistingCount}` },
+                      { label: 'Uninspected', val: `${compareResult.summary.uninspectedCount}` },
+                    ].map((stat) => (
+                      <div key={stat.label} className="rounded-lg border border-[var(--line)] bg-[var(--glass)] p-3">
+                        <span className="block text-[10.5px] text-[var(--muted-2)]">{stat.label}</span>
+                        <b className="mt-1 block font-mono text-[16px] text-[var(--text)]">{stat.val}</b>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-4">
+                      <h3 className="text-[13px] font-semibold text-[#4ade80] mb-2">
+                        Verified Resolved ({compareResult.resolved.length})
+                      </h3>
+                      {compareResult.resolved.length === 0 ? (
+                        <p className="text-[12px] text-[var(--muted)]">No cleanly verified resolved findings between these runs.</p>
+                      ) : (
+                        <ul className="flex flex-col gap-2 text-[12px]">
+                          {compareResult.resolved.map((f, idx) => (
+                            <li key={`${f.rule_id}-${idx}`} className="border-b border-[var(--line)] pb-1.5 last:border-b-0">
+                              <b className="text-[var(--text)]">{f.title}</b>
+                              <span className="block font-mono text-[11px] text-[var(--muted-2)]">
+                                {f.affected_url ?? site.domain}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-4">
+                      <h3 className="text-[13px] font-semibold text-[#fca5a5] mb-2">
+                        Newly Discovered ({compareResult.newlyDiscovered.length})
+                      </h3>
+                      {compareResult.newlyDiscovered.length === 0 ? (
+                        <p className="text-[12px] text-[var(--muted)]">No new issues introduced in the comparison crawl.</p>
+                      ) : (
+                        <ul className="flex flex-col gap-2 text-[12px]">
+                          {compareResult.newlyDiscovered.map((f, idx) => (
+                            <li key={`${f.rule_id}-${idx}`} className="border-b border-[var(--line)] pb-1.5 last:border-b-0">
+                              <b className="text-[var(--text)]">{f.title}</b>
+                              <span className="block font-mono text-[11px] text-[var(--muted-2)]">
+                                {f.affected_url ?? site.domain}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-4">
+                      <h3 className="text-[13px] font-semibold text-[#fbbf24] mb-2">
+                        Persisting Findings ({compareResult.persisting.length})
+                      </h3>
+                      {compareResult.persisting.length === 0 ? (
+                        <p className="text-[12px] text-[var(--muted)]">No persisting findings.</p>
+                      ) : (
+                        <ul className="flex flex-col gap-2 text-[12px]">
+                          {compareResult.persisting.slice(0, 12).map((f, idx) => (
+                            <li key={`${f.rule_id}-${idx}`} className="border-b border-[var(--line)] pb-1.5 last:border-b-0">
+                              <b className="text-[var(--text)]">{f.title}</b>
+                              <span className="block font-mono text-[11px] text-[var(--muted-2)]">
+                                {f.affected_url ?? site.domain}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-4">
+                      <h3 className="text-[13px] font-semibold text-[#cbd5e1] mb-2">
+                        Uninspected in Later Crawl ({compareResult.uninspected.length})
+                      </h3>
+                      {compareResult.uninspected.length === 0 ? (
+                        <p className="text-[12px] text-[var(--muted)]">All prior affected URLs were cleanly re-inspected.</p>
+                      ) : (
+                        <ul className="flex flex-col gap-2 text-[12px]">
+                          {compareResult.uninspected.map((f, idx) => (
+                            <li key={`${f.rule_id}-${idx}`} className="border-b border-[var(--line)] pb-1.5 last:border-b-0">
+                              <b className="text-[var(--text)]">{f.title}</b>
+                              <span className="block font-mono text-[11px] text-[var(--muted-2)]">
+                                {f.affected_url ?? site.domain}
+                              </span>
+                              <span className="block text-[11px] text-[#fbbf24]">
+                                Reason: {f.uninspectedReason}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[12.5px] text-[var(--muted)]">
+                  Select a baseline crawl and a comparison crawl above, then click &ldquo;Run Comparison&rdquo;.
+                </p>
+              )}
+            </div>
           ) : (
             // Recommendations Tab
             recommendations.length === 0 ? (
@@ -1339,61 +1795,152 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {recommendations.map((rec) => (
-                  <article key={rec.id} className="glass-card p-5 flex flex-col justify-between gap-4">
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${SEVERITY_BADGE_MAP[rec.severity] ?? SEVERITY_BADGE_MAP.Medium}`}>
-                          {rec.severity} · {rec.effort} Effort
-                        </span>
-                        <span className="text-[11px] font-mono text-[var(--muted-2)] uppercase">
-                          Status: {rec.status}
-                        </span>
+                {recommendations.map((rec) => {
+                  const recVBadge = verificationStatusBadge(rec.verification_status);
+                  const guidanceText =
+                    rec.implementation_guidance ?? rec.suggested_action ?? rec.summary;
+                  return (
+                    <article key={rec.id} className="glass-card p-5 flex flex-col justify-between gap-4">
+                      <div className="flex flex-col gap-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${SEVERITY_BADGE_MAP[rec.severity] ?? SEVERITY_BADGE_MAP.Medium}`}>
+                            {rec.severity} · {rec.effort} Effort
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {recVBadge && (
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${recVBadge.cls}`}>
+                                {recVBadge.label}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-mono text-[var(--muted-2)] uppercase">
+                              {rec.status}
+                            </span>
+                          </div>
+                        </div>
+                        <h2 className="text-[15px] font-semibold text-[var(--text)]">{rec.title}</h2>
+                        <p className="text-[12.5px] text-[var(--muted)] leading-relaxed">{rec.summary}</p>
+                        {rec.estimated_impact && (
+                          <p className="text-[11.5px] text-[#8da6ff]">{rec.estimated_impact}</p>
+                        )}
+                        {rec.rejected_reason && (
+                          <p className="text-[11px] text-[#fca5a5]">
+                            Rejected reason: {rec.rejected_reason}
+                          </p>
+                        )}
+                        {rec.evidence?.length > 0 && (
+                          <ul className="rounded-lg border border-[var(--line)] bg-[var(--glass)] p-3 text-[11.5px] font-mono text-[var(--muted)] flex flex-col gap-1 break-all">
+                            {rec.evidence.slice(0, 4).map((ev, idx) => (
+                              <li key={idx}>• {ev}</li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="rounded-lg border border-[rgba(82,120,255,0.25)] bg-[rgba(82,120,255,0.06)] p-3">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8da6ff]">
+                              Implementation Guidance
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(guidanceText);
+                                onNotify?.('Copied implementation guidance.');
+                              }}
+                              className="text-[11px] text-[#8da6ff] hover:underline"
+                            >
+                              Copy Guidance
+                            </button>
+                          </div>
+                          <p className="text-[12px] text-[var(--text)] leading-relaxed">{guidanceText}</p>
+                        </div>
                       </div>
-                      <h2 className="text-[15px] font-semibold text-[var(--text)]">{rec.title}</h2>
-                      <p className="text-[12.5px] text-[var(--muted)] leading-relaxed">{rec.summary}</p>
-                      {rec.estimated_impact && (
-                        <p className="text-[11.5px] text-[#8da6ff]">{rec.estimated_impact}</p>
-                      )}
-                      {rec.evidence?.length > 0 && (
-                        <ul className="rounded-lg border border-[var(--line)] bg-[var(--glass)] p-3 text-[11.5px] font-mono text-[var(--muted)] flex flex-col gap-1 break-all">
-                          {rec.evidence.slice(0, 4).map((ev, idx) => (
-                            <li key={idx}>• {ev}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line)]">
-                      <button
-                        type="button"
-                        disabled={rec.status === 'dismissed'}
-                        onClick={() => handleUpdateRecommendationStatus(rec.id, 'dismissed')}
-                        className="h-8 px-3 rounded-lg rp-btn-secondary text-[12px] font-medium disabled:opacity-50"
-                      >
-                        Dismiss
-                      </button>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={rec.status === 'completed'}
-                          onClick={() => handleUpdateRecommendationStatus(rec.id, 'completed')}
-                          className="h-8 px-3 rounded-lg rp-btn-secondary text-[12px] font-medium disabled:opacity-50"
-                        >
-                          Mark Completed
-                        </button>
-                        <button
-                          type="button"
-                          disabled={rec.status === 'approved'}
-                          onClick={() => handleUpdateRecommendationStatus(rec.id, 'approved')}
-                          className="h-8 px-3.5 rounded-lg rp-btn-primary text-[12px] font-semibold disabled:opacity-60"
-                        >
-                          {rec.status === 'approved' ? 'Approved' : 'Approve Fix'}
-                        </button>
+                      {rejectingRecId === rec.id && (
+                        <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[var(--line)]">
+                          <input
+                            type="text"
+                            value={rejectReasonText}
+                            onChange={(e) => setRejectReasonText(e.target.value)}
+                            placeholder="Reason for rejecting (e.g. intentional design)..."
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--glass)] text-[12px] text-[var(--text)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRecommendationAction(rec.id, {
+                                action: 'reject',
+                                rejectedReason: rejectReasonText.trim() || 'Rejected by reviewer',
+                              })
+                            }
+                            className="h-8 px-3 rounded-lg bg-[rgba(239,68,68,0.2)] text-[#fca5a5] text-[11.5px] font-semibold"
+                          >
+                            Confirm Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRejectingRecId(null);
+                              setRejectReasonText('');
+                            }}
+                            className="h-8 px-2.5 rounded-lg rp-btn-secondary text-[11.5px]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line)]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={rec.status === 'dismissed'}
+                            onClick={() => setRejectingRecId(rec.id)}
+                            className="h-8 px-2.5 rounded-lg rp-btn-secondary text-[11.5px] font-medium disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRecommendationAction(rec.id, { action: 'verify_via_crawl' })
+                            }
+                            className="h-8 px-2.5 rounded-lg rp-btn-secondary text-[11.5px] font-medium"
+                          >
+                            Verify via Crawl
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStageRecommendation(rec)}
+                            className="h-8 px-2.5 rounded-lg rp-btn-secondary text-[11.5px] font-medium"
+                          >
+                            Stage AutoPilot
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={rec.status === 'completed'}
+                            onClick={() =>
+                              handleRecommendationAction(rec.id, { action: 'mark_manual_done' })
+                            }
+                            className="h-8 px-2.5 rounded-lg rp-btn-secondary text-[11.5px] font-medium disabled:opacity-50"
+                          >
+                            Done Manually
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rec.status === 'approved'}
+                            onClick={() =>
+                              handleRecommendationAction(rec.id, { action: 'approve' })
+                            }
+                            className="h-8 px-3 rounded-lg rp-btn-primary text-[11.5px] font-semibold disabled:opacity-60"
+                          >
+                            {rec.status === 'approved' ? 'Approved' : 'Approve Fix'}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )
           )}

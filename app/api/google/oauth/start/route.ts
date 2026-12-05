@@ -11,7 +11,11 @@ import {
 const startSchema = z.object({
   websiteId: z.string().uuid(),
   service: z.enum(['gsc', 'ga4', 'gbp']),
-  returnPath: z.string().startsWith('/dashboard').optional(),
+  returnPath: z
+    .string()
+    .startsWith('/dashboard')
+    .refine((val) => !val.startsWith('//'), 'Relative path cannot start with //.')
+    .optional(),
 });
 
 export async function POST(request: NextRequest) {

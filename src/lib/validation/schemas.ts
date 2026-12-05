@@ -113,7 +113,46 @@ export const updateFindingStatusSchema = z.object({
 });
 
 export const updateRecommendationStatusSchema = z.object({
-  status: z.enum(['pending', 'approved', 'dismissed', 'completed']),
+  status: z.enum(['pending', 'approved', 'dismissed', 'completed']).optional(),
+  action: z.enum(['approve', 'reject', 'assign', 'mark_manual_done', 'verify_via_crawl']).optional(),
+  assignedTo: z.string().uuid().nullable().optional(),
+  rejectedReason: z.string().trim().max(500).optional(),
+});
+
+export const websiteCrawlConfigSchema = z.object({
+  maxPages: z.coerce.number().int().min(1).max(100).optional().default(25),
+  maxDepth: z.coerce.number().int().min(1).max(5).optional().default(3),
+  crawlFrequency: z.enum(['manual', 'daily', 'weekly']).optional().default('manual'),
+  respectRobotsTxt: z.boolean().optional().default(true),
+  checkExternalLinks: z.boolean().optional().default(true),
+});
+
+export const createWebsiteSchema = z.object({
+  organizationId: z.string().uuid('Valid organizationId is required.'),
+  domain: domainSchema,
+  businessName: z.string().trim().min(2, 'Business name is required.').max(120),
+  industry: z.string().trim().min(2).max(80).optional().default('General'),
+  regionLabel: z.string().trim().min(2).max(120).optional().default('Global'),
+  crawlConfig: websiteCrawlConfigSchema.optional(),
+});
+
+export const updateWebsiteSchema = z.object({
+  websiteId: z.string().uuid('Valid websiteId is required.'),
+  businessName: z.string().trim().min(2).max(120).optional(),
+  industry: z.string().trim().min(2).max(80).optional(),
+  regionLabel: z.string().trim().min(2).max(120).optional(),
+  crawlConfig: websiteCrawlConfigSchema.optional(),
+  regenerateToken: z.boolean().optional(),
+});
+
+export const verifyWebsiteSchema = z.object({
+  websiteId: z.string().uuid('Valid websiteId is required.'),
+  method: z.enum(['dns_txt', 'html_meta', 'html_file']),
+});
+
+export const cancelCrawlSchema = z.object({
+  jobId: z.string().uuid('Valid jobId is required.'),
+  action: z.literal('cancel'),
 });
 
 // ============================================================================
@@ -533,6 +572,21 @@ export const configureIntegrationSchema = z.object({
   testConnection: z.boolean().optional().default(false),
 });
 
+export const addCompetitorSchema = z.object({
+  websiteId: z.string().uuid(),
+  domain: domainSchema,
+  runCrawlNow: z.boolean().optional().default(true),
+  maxPages: z.coerce.number().int().min(1).max(12).optional().default(8),
+});
 
+export const analyzeCompetitorSchema = z.object({
+  websiteId: z.string().uuid(),
+  competitorId: z.string().uuid(),
+  maxPages: z.coerce.number().int().min(1).max(12).optional().default(8),
+});
 
-
+export const updateOrganizationSchema = z.object({
+  organizationId: z.string().uuid(),
+  name: z.string().trim().min(2, 'Organization name must be at least 2 characters.').max(120).optional(),
+  webhookUrl: z.string().trim().url('Enter a valid public HTTPS webhook URL.').or(z.literal('')).optional(),
+});

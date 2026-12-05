@@ -154,8 +154,12 @@ export async function GET(request: NextRequest) {
       { onConflict: 'website_id,service' }
     );
 
-    const targetPath = String(stateRow.return_path || '/dashboard?section=integrations');
-    const url = new URL(targetPath, request.nextUrl.origin);
+    const rawPath = String(stateRow.return_path || '/dashboard?section=integrations');
+    const safePath =
+      rawPath.startsWith('/dashboard') && !rawPath.startsWith('//')
+        ? rawPath
+        : '/dashboard?section=integrations';
+    const url = new URL(safePath, request.nextUrl.origin);
     url.searchParams.set('google_connected', service);
     return NextResponse.redirect(url);
   } catch (err) {

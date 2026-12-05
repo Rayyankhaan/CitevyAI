@@ -38,7 +38,7 @@ export async function GET(
   let query = supabase
     .from('seo_findings')
     .select(
-      'id, crawl_job_id, crawled_page_id, rule_id, engine, category, severity, title, description, affected_url, evidence, recommended_fix, confidence, status, detected_at',
+      'id, crawl_job_id, crawled_page_id, rule_id, engine, category, severity, title, description, affected_url, evidence, recommended_fix, confidence, status, verification_status, resolved_in_crawl_job_id, detected_at',
       { count: 'exact' }
     )
     .eq('crawl_job_id', validJob.data)

@@ -53,6 +53,14 @@ export async function runCrawlJobInBackground(params: {
       onProgress: async (progress) => {
         await updateCrawlJobProgress({ supabase, crawlJobId, progress });
       },
+      shouldCancel: async () => {
+        const { data } = await supabase
+          .from('crawl_jobs')
+          .select('status')
+          .eq('id', crawlJobId)
+          .maybeSingle();
+        return data?.status === 'cancelled';
+      },
     });
 
     const analysis = analyzeCrawlResult(crawlResult);
@@ -73,7 +81,10 @@ export async function runCrawlJobInBackground(params: {
     if (backgroundJobId) {
       await supabase
         .from('background_jobs')
-        .update({ status: 'completed', last_error: null })
+        .update({
+          status: crawlResult.cancelled ? 'cancelled' : 'completed',
+          last_error: crawlResult.cancelled ? 'Cancelled by user.' : null,
+        })
         .eq('id', backgroundJobId);
     }
 

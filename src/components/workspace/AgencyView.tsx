@@ -30,7 +30,9 @@ export const AgencyView: React.FC<AgencyViewProps> = ({
   const [unassignedSites, setUnassignedSites] = useState<
     Array<{ id: string; domain: string; business_name: string }>
   >([]);
-  const [members, setMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
+  const [members, setMembers] = useState<TeamMember[]>(
+    isReadOnlySample ? INITIAL_TEAM_MEMBERS : []
+  );
   const [invitations, setInvitations] = useState<TeamInvitationItem[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
 

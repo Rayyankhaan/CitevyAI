@@ -5,11 +5,21 @@ import { createSupabaseServerClient, getAuthenticatedServerUser } from '@/src/li
 import {
   CompetitorRow,
   FindingItem,
+  GoogleConnectionRecord,
+  GscDailyPoint,
   LiveCrawlJobSummary,
   Organization,
+  OverviewAutopilotSummary,
+  OverviewRecommendationSummary,
   PlanTierId,
+  PlatformShare,
+  TrendPoint,
   UserProfile,
+  WebsiteCrawlConfig,
+  WebsiteGoogleTelemetrySummary,
   WebsiteProfile,
+  WebsiteVerificationMethod,
+  WebsiteVerificationStatus,
 } from '@/src/types/rankpilot';
 import { isPlatformAdminUser } from './authContext';
 import { serverLog } from './logger';
@@ -24,7 +34,7 @@ export interface WorkspaceLoadResult {
   websites: WebsiteProfile[];
 }
 
-interface DbOrgRow {
+export interface DbOrgRow {
   id: string;
   name: string;
   slug: string;
@@ -33,7 +43,7 @@ interface DbOrgRow {
   pages_limit: number;
 }
 
-interface DbWebsiteRow {
+export interface DbWebsiteRow {
   id: string;
   organization_id: string;
   domain: string;
@@ -42,18 +52,61 @@ interface DbWebsiteRow {
   region_label: string;
   data_mode: 'sample' | 'live';
   last_crawled_at: string | null;
+  verification_token?: string | null;
+  verification_method?: WebsiteVerificationMethod | null;
+  verification_status?: WebsiteVerificationStatus | null;
+  verified_at?: string | null;
+  verification_error?: string | null;
+  crawl_config_json?: Record<string, unknown> | null;
 }
 
-interface DbCompetitorRow {
+export interface DbRecommendationSummaryRow {
+  id: string;
+  website_id: string;
+  title: string;
+  severity: string;
+  effort: string;
+  status: string;
+  estimated_impact: string | null;
+  verification_status: string | null;
+}
+
+export interface DbAutopilotSummaryRow {
+  id: string;
+  website_id: string;
+  action_code: string;
+  title: string;
+  lifecycle_state: string;
+  category: string;
+  target_url: string | null;
+  updated_at: string;
+}
+
+export interface DbCompetitorRow {
+  id?: string;
   website_id: string;
   domain: string;
+  crawl_status?: 'not_crawled' | 'crawling' | 'completed' | 'failed' | null;
+  last_crawled_at?: string | null;
+  pages_crawled?: number | null;
+  indexable_pages?: number | null;
+  avg_response_time_ms?: number | null;
+  title_coverage_pct?: number | null;
+  meta_description_coverage_pct?: number | null;
+  h1_coverage_pct?: number | null;
+  avg_word_count?: number | null;
+  schema_coverage?: number | null;
+  schema_types?: string[] | null;
+  robots_found?: boolean | null;
+  sitemap_found?: boolean | null;
+  last_error?: string | null;
 }
 
-interface DbCrawlJobRow extends LiveCrawlJobSummary {
+export interface DbCrawlJobRow extends LiveCrawlJobSummary {
   website_id: string;
 }
 
-interface DbFindingRow {
+export interface DbFindingRow {
   id: string;
   website_id: string;
   severity: string;
@@ -61,6 +114,31 @@ interface DbFindingRow {
   title: string;
   affected_url: string | null;
   status: string;
+}
+
+export interface DbAiRunRow {
+  website_id: string;
+  brand_mention_rate: number | null;
+  completed_prompts: number | null;
+  provider: string;
+  status?: string;
+  run_at?: string | null;
+}
+
+export interface DbOAuthConnRow {
+  website_id: string;
+  service: 'gsc' | 'ga4' | 'gbp';
+  status: GoogleConnectionRecord['status'];
+  eligibility_status: GoogleConnectionRecord['eligibilityStatus'];
+  selected_property: string | null;
+  last_synced_at: string | null;
+}
+
+export interface DbGoogleSnapshotRow {
+  website_id: string;
+  service: 'gsc' | 'ga4' | 'gbp';
+  summary_json: Record<string, unknown> | null;
+  retrieved_at: string;
 }
 
 function mapPlanMeta(planIdRaw: string): { planId: PlanTierId; planName: string; planPrice: string } {
@@ -86,7 +164,61 @@ function buildInitials(name: string, email: string): string {
   if (parts.length === 1 && parts[0].length >= 2) {
     return parts[0].slice(0, 2).toUpperCase();
   }
-  return (email.slice(0, 2) || 'RP').toUpperCase();
+  return (email.slice(0, 2) || 'CV').toUpperCase();
+}
+
+function formatShortDateLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function buildRealTrends(
+  completedCrawls: DbCrawlJobRow[],
+  completedAiRuns: DbAiRunRow[]
+): TrendPoint[] {
+  const crawlsAsc = [...completedCrawls]
+    .filter((c) => c.status === 'completed' && typeof c.technical_score === 'number')
+    .sort((a, b) =>
+      String(a.completed_at ?? a.created_at).localeCompare(String(b.completed_at ?? b.created_at))
+    )
+    .slice(-7);
+
+  const aiAsc = [...completedAiRuns]
+    .filter((r) => typeof r.brand_mention_rate === 'number')
+    .sort((a, b) => String(a.run_at ?? '').localeCompare(String(b.run_at ?? '')))
+    .slice(-7);
+
+  if (crawlsAsc.length === 0 && aiAsc.length === 0) {
+    return [];
+  }
+
+  const count = Math.max(crawlsAsc.length, aiAsc.length);
+  const points: TrendPoint[] = [];
+  for (let i = 0; i < count; i++) {
+    const crawl = crawlsAsc[i] ?? crawlsAsc[crawlsAsc.length - 1];
+    const ai = aiAsc[i] ?? aiAsc[aiAsc.length - 1];
+    const ts =
+      (crawlsAsc[i]?.completed_at ?? crawlsAsc[i]?.created_at) ||
+      aiAsc[i]?.run_at ||
+      new Date().toISOString();
+    points.push({
+      month: formatShortDateLabel(ts),
+      google: crawl ? Number(crawl.technical_score ?? 0) : 0,
+      ai: ai ? Number(ai.brand_mention_rate ?? 0) : 0,
+      source: 'Measured',
+    });
+  }
+  return points;
 }
 
 function mapFindingsToOverviewItems(
@@ -133,47 +265,287 @@ function mapFindingsToOverviewItems(
   }));
 }
 
-function buildWebsiteDto(
-  site: DbWebsiteRow,
-  competitors: DbCompetitorRow[],
-  latestJob: DbCrawlJobRow | null,
-  siteFindings: DbFindingRow[],
-  latestAiRun: {
-    brand_mention_rate: number | null;
-    completed_prompts: number | null;
-    provider: string;
-  } | null,
-  citationsCount: number
-): WebsiteProfile {
-  const template = INITIAL_WEBSITES[0];
+export function buildWebsiteDto(params: {
+  site: DbWebsiteRow;
+  competitors: DbCompetitorRow[];
+  crawlJobs: DbCrawlJobRow[];
+  siteFindings: DbFindingRow[];
+  aiRuns: DbAiRunRow[];
+  citationsCount: number;
+  oauthConns?: DbOAuthConnRow[];
+  googleSnapshots?: DbGoogleSnapshotRow[];
+  competitorAiMentionRates?: Map<string, string>;
+  locationsCount?: number;
+  topRecommendations?: DbRecommendationSummaryRow[];
+  recentAutopilotActions?: DbAutopilotSummaryRow[];
+}): WebsiteProfile {
+  const {
+    site,
+    competitors,
+    crawlJobs,
+    siteFindings,
+    aiRuns,
+    citationsCount,
+    oauthConns = [],
+    googleSnapshots = [],
+    competitorAiMentionRates,
+    locationsCount = 0,
+    topRecommendations = [],
+    recentAutopilotActions = [],
+  } = params;
+
+  const latestJob = crawlJobs[0] ?? null;
+  const latestAiRun = aiRuns[0] ?? null;
   const hasCompletedCrawl = Boolean(latestJob && latestJob.status === 'completed');
   const hasAiRun = Boolean(latestAiRun && (latestAiRun.completed_prompts ?? 0) > 0);
-  const isLive = site.data_mode === 'live' || hasCompletedCrawl || hasAiRun;
   const techScore = latestJob?.technical_score;
   const aiMentionPct =
     latestAiRun && typeof latestAiRun.brand_mention_rate === 'number'
       ? Number(latestAiRun.brand_mention_rate)
       : null;
 
+  const gscConn = oauthConns.find((c) => c.service === 'gsc');
+  const ga4Conn = oauthConns.find((c) => c.service === 'ga4');
+  const gbpConn = oauthConns.find((c) => c.service === 'gbp');
+
+  const gscSnap = googleSnapshots.find((s) => s.service === 'gsc');
+  const ga4Snap = googleSnapshots.find((s) => s.service === 'ga4');
+
+  const gscSummary = (gscSnap?.summary_json ?? {}) as Record<string, unknown>;
+  const ga4Summary = (ga4Snap?.summary_json ?? {}) as Record<string, unknown>;
+
+  const rawDailySeries = Array.isArray(gscSummary.dailySeries) ? gscSummary.dailySeries : [];
+  const gscDailySeries: GscDailyPoint[] = rawDailySeries
+    .map((row) => {
+      const r = (row ?? {}) as Record<string, unknown>;
+      const date = typeof r.date === 'string' ? r.date : '';
+      if (!date) return null;
+      return {
+        date,
+        clicks: Number(r.clicks ?? 0),
+        impressions: Number(r.impressions ?? 0),
+        ctr: Number(r.ctr ?? 0),
+        position: Number(r.position ?? 0),
+      };
+    })
+    .filter((pt): pt is GscDailyPoint => Boolean(pt));
+
+  const googleTelemetry: WebsiteGoogleTelemetrySummary = {
+    gscConnected: gscConn?.status === 'connected',
+    gscStatus: gscConn?.status ?? 'not_connected',
+    gscProperty: gscConn?.selected_property ?? null,
+    gscClicks: toFiniteNumber(gscSummary.clicks),
+    gscImpressions: toFiniteNumber(gscSummary.impressions),
+    gscCtr: toFiniteNumber(gscSummary.ctr),
+    gscAvgPosition: toFiniteNumber(gscSummary.avgPosition ?? gscSummary.position),
+    gscLastSyncedAt: gscConn?.last_synced_at ?? gscSnap?.retrieved_at ?? null,
+    gscDailySeries,
+    ga4Connected: ga4Conn?.status === 'connected',
+    ga4Status: ga4Conn?.status ?? 'not_connected',
+    ga4Property: ga4Conn?.selected_property ?? null,
+    ga4Sessions: toFiniteNumber(ga4Summary.sessions),
+    ga4OrganicSessions: toFiniteNumber(ga4Summary.organicSessions),
+    ga4Conversions: toFiniteNumber(ga4Summary.conversions),
+    ga4LastSyncedAt: ga4Conn?.last_synced_at ?? ga4Snap?.retrieved_at ?? null,
+    gbpStatus: gbpConn?.status ?? 'not_connected',
+    gbpEligibility: gbpConn?.eligibility_status ?? 'unknown',
+    gbpLastSyncedAt: gbpConn?.last_synced_at ?? null,
+  };
+
+  const isLive =
+    site.data_mode === 'live' ||
+    hasCompletedCrawl ||
+    hasAiRun ||
+    googleTelemetry.gscConnected ||
+    googleTelemetry.ga4Connected;
+
+  const hasGscNumbers =
+    googleTelemetry.gscConnected &&
+    googleTelemetry.gscClicks !== null &&
+    googleTelemetry.gscImpressions !== null;
+
+  const overallVisibility = hasGscNumbers
+    ? {
+        value: `${googleTelemetry.gscClicks!.toLocaleString()} clicks`,
+        delta: `${googleTelemetry.gscImpressions!.toLocaleString()} impr`,
+        subtitle: `GSC (${googleTelemetry.gscProperty ?? site.domain})${
+          googleTelemetry.gscAvgPosition !== null ? ` · Pos ${googleTelemetry.gscAvgPosition}` : ''
+        }`,
+      }
+    : techScore !== null && techScore !== undefined
+    ? {
+        value: `${techScore}/100`,
+        delta: 'Tech SEO',
+        subtitle:
+          googleTelemetry.gscStatus === 'pending_property'
+            ? 'Technical SEO score · Select GSC property'
+            : 'Technical SEO score · GSC not connected',
+      }
+    : {
+        value: 'Not measured',
+        delta: 'Awaiting Crawl',
+        subtitle: 'Run live crawl or connect GSC',
+      };
+
+  const localVisibility =
+    googleTelemetry.gbpStatus === 'connected'
+      ? {
+          value: locationsCount > 0 ? `${locationsCount} loc` : 'Connected',
+          delta: 'GBP Linked',
+          subtitle: 'Google Business Profile connected',
+        }
+      : googleTelemetry.gbpStatus === 'pending_property'
+      ? {
+          value: 'Pending',
+          delta: 'Select Location',
+          subtitle: 'Choose GBP location in Integrations',
+        }
+      : googleTelemetry.gbpEligibility === 'approval_required'
+      ? {
+          value: 'Approval Req',
+          delta: 'GBP Gated',
+          subtitle: 'GBP API quota approval required',
+        }
+      : locationsCount > 0
+      ? {
+          value: `${locationsCount} tracked`,
+          delta: 'GBP Unlinked',
+          subtitle: 'Local URLs audited · GBP not connected',
+        }
+      : {
+          value: 'Not connected',
+          delta: 'Unlinked',
+          subtitle: 'Connect Google Business Profile',
+        };
+
+  const platforms: PlatformShare[] = [
+    {
+      name: aiMentionPct !== null ? 'Gemini (Measured)' : 'Gemini',
+      percent: aiMentionPct ?? 0,
+      barColorClass: 'bg-[#19c37d]',
+      measured: aiMentionPct !== null,
+      statusLabel: aiMentionPct !== null ? 'Measured' : 'Not run',
+      lastRunAt: latestAiRun?.run_at ?? null,
+    },
+    {
+      name: 'ChatGPT',
+      percent: 0,
+      barColorClass: 'bg-[#4f8cff]',
+      measured: false,
+      statusLabel: 'Not configured',
+      lastRunAt: null,
+    },
+    {
+      name: 'Perplexity',
+      percent: 0,
+      barColorClass: 'bg-[#b17bfa]',
+      measured: false,
+      statusLabel: 'Not configured',
+      lastRunAt: null,
+    },
+    {
+      name: 'Claude',
+      percent: 0,
+      barColorClass: 'bg-[#d4a35b]',
+      measured: false,
+      statusLabel: 'Not configured',
+      lastRunAt: null,
+    },
+  ];
+
   const competitorRows: CompetitorRow[] = [
     {
       domain: `${site.domain} (You)`,
       isSelf: true,
-      google: 'Pending',
-      aiRate: aiMentionPct !== null ? `${aiMentionPct}%` : 'Pending',
-      local: 'Pending',
-      schemaCoverage: 'Pending',
+      google: hasGscNumbers
+        ? `${googleTelemetry.gscClicks!.toLocaleString()} clicks`
+        : hasCompletedCrawl
+        ? `${latestJob!.pages_crawled} pages`
+        : 'Not crawled',
+      aiRate: aiMentionPct !== null ? `${aiMentionPct}%` : 'Not measured',
+      local:
+        googleTelemetry.gbpStatus === 'connected'
+          ? 'Connected'
+          : locationsCount > 0
+          ? `${locationsCount} loc`
+          : 'Not connected',
+      schemaCoverage: hasCompletedCrawl ? 'Audited' : 'Not crawled',
       domainAuthority: 0,
+      crawlStatus: hasCompletedCrawl ? 'completed' : 'not_crawled',
+      lastCrawledAt: site.last_crawled_at,
+      pagesCrawled: latestJob?.pages_crawled ?? 0,
     },
-    ...competitors.map((c) => ({
-      domain: c.domain,
-      google: 'Pending',
-      aiRate: 'Pending',
-      local: 'Pending',
-      schemaCoverage: 'Pending',
-      domainAuthority: 0,
-    })),
+    ...competitors.map((c) => {
+      const cleanDomain = c.domain.toLowerCase().replace(/^www\./, '');
+      const crawlStatus = (c.crawl_status ?? 'not_crawled') as CompetitorRow['crawlStatus'];
+      const schemaCov =
+        c.schema_coverage !== null && c.schema_coverage !== undefined
+          ? `${Number(c.schema_coverage).toFixed(0)}%`
+          : crawlStatus === 'completed'
+          ? '0%'
+          : 'Not crawled';
+
+      return {
+        id: c.id,
+        domain: c.domain,
+        google:
+          crawlStatus === 'completed'
+            ? `${Number(c.pages_crawled ?? 0)} pages`
+            : crawlStatus === 'failed'
+            ? 'Failed'
+            : 'Not crawled',
+        aiRate: competitorAiMentionRates?.get(cleanDomain) ?? 'Not measured',
+        local: 'Not measured',
+        schemaCoverage: schemaCov,
+        domainAuthority: 0,
+        crawlStatus,
+        lastCrawledAt: c.last_crawled_at ?? null,
+        pagesCrawled: Number(c.pages_crawled ?? 0),
+        indexablePages: Number(c.indexable_pages ?? 0),
+        avgWordCount: c.avg_word_count ?? null,
+        avgResponseTimeMs: c.avg_response_time_ms ?? null,
+        titleCoveragePct: c.title_coverage_pct ?? null,
+        metaDescriptionCoveragePct: c.meta_description_coverage_pct ?? null,
+        h1CoveragePct: c.h1_coverage_pct ?? null,
+        schemaTypes: Array.isArray(c.schema_types) ? c.schema_types : [],
+        robotsFound: typeof c.robots_found === 'boolean' ? c.robots_found : null,
+        sitemapFound: typeof c.sitemap_found === 'boolean' ? c.sitemap_found : null,
+        lastError: c.last_error ?? null,
+      };
+    }),
   ];
+
+  const rawCrawlCfg = (site.crawl_config_json ?? {}) as Record<string, unknown>;
+  const crawlConfig: WebsiteCrawlConfig = {
+    maxPages: Number(rawCrawlCfg.maxPages ?? 25),
+    maxDepth: Number(rawCrawlCfg.maxDepth ?? 3),
+    crawlFrequency:
+      rawCrawlCfg.crawlFrequency === 'daily' || rawCrawlCfg.crawlFrequency === 'weekly'
+        ? rawCrawlCfg.crawlFrequency
+        : 'manual',
+    respectRobotsTxt: rawCrawlCfg.respectRobotsTxt !== false,
+    checkExternalLinks: rawCrawlCfg.checkExternalLinks !== false,
+  };
+
+  const mappedRecommendations: OverviewRecommendationSummary[] = topRecommendations.slice(0, 6).map((r) => ({
+    id: r.id,
+    title: r.title,
+    severity: r.severity,
+    effort: r.effort,
+    status: r.status,
+    estimatedImpact: r.estimated_impact,
+    verificationStatus: r.verification_status,
+  }));
+
+  const mappedAutopilot: OverviewAutopilotSummary[] = recentAutopilotActions.slice(0, 5).map((a) => ({
+    id: a.id,
+    code: a.action_code,
+    title: a.title,
+    lifecycleState: a.lifecycle_state,
+    category: a.category,
+    targetUrl: a.target_url,
+    updatedAt: a.updated_at,
+  }));
 
   return {
     id: site.id,
@@ -183,55 +555,45 @@ function buildWebsiteDto(
     industry: site.industry,
     regionLabel: site.region_label,
     isLiveConnected: isLive,
+    verificationStatus: site.verification_status ?? 'unverified',
+    verificationMethod: site.verification_method ?? 'dns_txt',
+    verificationToken: site.verification_token ?? null,
+    verifiedAt: site.verified_at ?? null,
+    verificationError: site.verification_error ?? null,
+    crawlConfig,
     lastCrawledAt: site.last_crawled_at,
     latestCrawlJob: latestJob,
+    crawlHistory: crawlJobs.slice(0, 12),
+    lastAiRunAt: latestAiRun?.run_at ?? null,
+    googleTelemetry,
+    topRecommendations: mappedRecommendations,
+    recentAutopilotActions: mappedAutopilot,
     kpis: {
-      overallVisibility: {
-        value: techScore !== null && techScore !== undefined ? `${techScore}/100` : 'Pending',
-        delta: hasCompletedCrawl ? 'Tech SEO' : 'Awaiting Crawl',
-        subtitle: hasCompletedCrawl
-          ? 'Technical SEO score • Search Console pending'
-          : 'Run crawl • GSC telemetry pending',
-      },
+      overallVisibility,
       technicalHealth: {
-        value: techScore !== null && techScore !== undefined ? `${techScore}/100` : 'Not Crawled',
-        delta: latestJob
-          ? `${latestJob.pages_crawled} crawled`
-          : '0 crawled',
+        value: techScore !== null && techScore !== undefined ? `${techScore}/100` : latestJob ? 'Not enough data' : 'Not Crawled',
+        delta: latestJob ? `${latestJob.pages_crawled} crawled` : '0 crawled',
         subtitle: latestJob
           ? `${latestJob.critical_count} Critical · ${latestJob.high_count} High`
           : 'Run live crawl in SEO Engine',
       },
       aiMentionRate: {
-        value: aiMentionPct !== null ? `${aiMentionPct}%` : 'Pending',
-        delta: latestAiRun
-          ? `${latestAiRun.completed_prompts ?? 0} sampled`
-          : '0 runs',
+        value: aiMentionPct !== null ? `${aiMentionPct}%` : 'Not measured',
+        delta: latestAiRun ? `${latestAiRun.completed_prompts ?? 0} sampled` : '0 runs',
         subtitle: latestAiRun
           ? `Sampled via ${latestAiRun.provider} (GEO Engine)`
           : 'Run visibility sampling in GEO Engine',
       },
       citationCoverage: {
         value: citationsCount > 0 ? `${citationsCount}` : '0',
-        delta: citationsCount > 0 ? 'Discovered URLs' : 'Pending',
-        subtitle: citationsCount > 0 ? 'Grounded & extracted AI citations' : 'Run AI sampling for citations',
+        delta: citationsCount > 0 ? 'Discovered URLs' : 'Not measured',
+        subtitle:
+          citationsCount > 0 ? 'Grounded & extracted AI citations' : 'Run AI sampling for citations',
       },
-      localVisibility: {
-        value: 'Pending',
-        delta: 'Unlinked',
-        subtitle: 'GBP OAuth Pending',
-      },
+      localVisibility,
     },
-    trends: template.trends,
-    platforms:
-      aiMentionPct !== null
-        ? [
-            { name: 'Gemini (Sampled)', percent: aiMentionPct, barColorClass: 'bg-accent-primary' },
-            { name: 'ChatGPT', percent: 0, barColorClass: 'bg-[#4f8cff]' },
-            { name: 'Perplexity', percent: 0, barColorClass: 'bg-[#b17bfa]' },
-            { name: 'Claude', percent: 0, barColorClass: 'bg-[#d4a35b]' },
-          ]
-        : template.platforms,
+    trends: buildRealTrends(crawlJobs, aiRuns),
+    platforms,
     competitors: competitorRows,
     recentFindings: mapFindingsToOverviewItems(site, latestJob, siteFindings),
   };
@@ -355,16 +717,17 @@ export async function loadDashboardWorkspace(options: {
   let competitorRows: DbCompetitorRow[] = [];
   let crawlJobRows: DbCrawlJobRow[] = [];
   let findingRows: DbFindingRow[] = [];
-  let aiRunRows: Array<{
-    website_id: string;
-    brand_mention_rate: number | null;
-    completed_prompts: number | null;
-    provider: string;
-  }> = [];
-  let citationCountBySite = new Map<string, number>();
+  let aiRunRows: DbAiRunRow[] = [];
+  let oauthConnRows: DbOAuthConnRow[] = [];
+  let googleSnapshotRows: DbGoogleSnapshotRow[] = [];
+  const citationCountBySite = new Map<string, number>();
+  const locationsCountBySite = new Map<string, number>();
+  const compAiRatesBySite = new Map<string, Map<string, string>>();
+
+  let recRows: DbRecommendationSummaryRow[] = [];
+  let autopilotRows: DbAutopilotSummaryRow[] = [];
 
   if (orgIds.length > 0) {
-    // Load monthly usage for pages_crawled & ai_prompts
     const currentPeriod = new Date().toISOString().slice(0, 7);
     const { data: usageData } = await supabase
       .from('usage_records')
@@ -393,7 +756,9 @@ export async function loadDashboardWorkspace(options: {
 
     const { data: sitesData } = await supabase
       .from('websites')
-      .select('id, organization_id, domain, business_name, industry, region_label, data_mode, last_crawled_at')
+      .select(
+        'id, organization_id, domain, business_name, industry, region_label, data_mode, last_crawled_at, verification_token, verification_method, verification_status, verified_at, verification_error, crawl_config_json'
+      )
       .in('organization_id', orgIds)
       .order('created_at', { ascending: false });
 
@@ -401,63 +766,148 @@ export async function loadDashboardWorkspace(options: {
 
     if (websiteRows.length > 0) {
       const siteIds = websiteRows.map((s) => s.id);
-      const [{ data: compData }, { data: jobsData }, { data: findingsData }, { data: runsData }, { data: citationsData }] =
-        await Promise.all([
-          supabase.from('competitors').select('website_id, domain').in('website_id', siteIds),
-          supabase
-            .from('crawl_jobs')
-            .select(
-              'id, website_id, status, pages_discovered, pages_crawled, pages_queued, errors_count, technical_score, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
-            )
-            .in('website_id', siteIds)
-            .order('created_at', { ascending: false })
-            .limit(30),
-          supabase
-            .from('seo_findings')
-            .select('id, website_id, severity, category, title, affected_url, status')
-            .in('website_id', siteIds)
-            .eq('status', 'open')
-            .order('detected_at', { ascending: false })
-            .limit(40),
-          supabase
-            .from('ai_visibility_runs')
-            .select('website_id, brand_mention_rate, completed_prompts, provider, status')
-            .in('website_id', siteIds)
-            .eq('status', 'completed')
-            .order('run_at', { ascending: false })
-            .limit(30),
-          supabase
-            .from('ai_citation_sources')
-            .select('website_id')
-            .in('website_id', siteIds)
-            .limit(500),
-        ]);
+      const [
+        { data: compData },
+        { data: jobsData },
+        { data: findingsData },
+        { data: runsData },
+        { data: citationsData },
+        { data: oauthData },
+        { data: snapshotsData },
+        { data: aiRespData },
+        { data: locationsData },
+        { data: recsData },
+        { data: apData },
+      ] = await Promise.all([
+        supabase.from('competitors').select('*').in('website_id', siteIds),
+        supabase
+          .from('crawl_jobs')
+          .select(
+            'id, website_id, status, pages_discovered, pages_crawled, pages_queued, pages_failed, errors_count, duration_ms, technical_score, previous_score, category_scores_json, status_distribution_json, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
+          )
+          .in('website_id', siteIds)
+          .order('created_at', { ascending: false })
+          .limit(60),
+        supabase
+          .from('seo_findings')
+          .select('id, website_id, severity, category, title, affected_url, status')
+          .in('website_id', siteIds)
+          .eq('status', 'open')
+          .order('detected_at', { ascending: false })
+          .limit(60),
+        supabase
+          .from('ai_visibility_runs')
+          .select('website_id, brand_mention_rate, completed_prompts, provider, status, run_at')
+          .in('website_id', siteIds)
+          .eq('status', 'completed')
+          .order('run_at', { ascending: false })
+          .limit(60),
+        supabase.from('ai_citation_sources').select('website_id').in('website_id', siteIds).limit(500),
+        supabase
+          .from('oauth_connections')
+          .select('website_id, service, status, eligibility_status, selected_property, last_synced_at')
+          .in('website_id', siteIds),
+        supabase
+          .from('google_telemetry_snapshots')
+          .select('website_id, service, summary_json, retrieved_at')
+          .in('website_id', siteIds)
+          .order('retrieved_at', { ascending: false })
+          .limit(60),
+        supabase
+          .from('ai_visibility_responses')
+          .select('website_id, competitor_mentions_json')
+          .in('website_id', siteIds)
+          .eq('analysis_status', 'completed')
+          .order('sampled_at', { ascending: false })
+          .limit(200),
+        supabase.from('business_locations').select('website_id').in('website_id', siteIds),
+        supabase
+          .from('recommendations')
+          .select('id, website_id, title, severity, effort, status, estimated_impact, verification_status')
+          .in('website_id', siteIds)
+          .order('created_at', { ascending: false })
+          .limit(40),
+        supabase
+          .from('autopilot_actions')
+          .select('id, website_id, action_code, title, lifecycle_state, category, target_url, updated_at')
+          .in('website_id', siteIds)
+          .order('updated_at', { ascending: false })
+          .limit(40),
+      ]);
 
       competitorRows = (compData ?? []) as DbCompetitorRow[];
       crawlJobRows = (jobsData ?? []) as DbCrawlJobRow[];
       findingRows = (findingsData ?? []) as DbFindingRow[];
-      aiRunRows = (runsData ?? []) as typeof aiRunRows;
+      aiRunRows = (runsData ?? []) as DbAiRunRow[];
+      oauthConnRows = (oauthData ?? []) as DbOAuthConnRow[];
+      googleSnapshotRows = (snapshotsData ?? []) as DbGoogleSnapshotRow[];
+      recRows = (recsData ?? []) as DbRecommendationSummaryRow[];
+      autopilotRows = (apData ?? []) as DbAutopilotSummaryRow[];
+
       for (const cit of citationsData ?? []) {
         const wid = String(cit.website_id);
         citationCountBySite.set(wid, (citationCountBySite.get(wid) ?? 0) + 1);
       }
+      for (const loc of locationsData ?? []) {
+        const wid = String(loc.website_id);
+        locationsCountBySite.set(wid, (locationsCountBySite.get(wid) ?? 0) + 1);
+      }
+
+      // Compute per-site AI mention rates for competitors
+      const totalsBySite = new Map<string, number>();
+      const mentionsBySiteDomain = new Map<string, Map<string, number>>();
+      for (const resp of aiRespData ?? []) {
+        const wid = String(resp.website_id);
+        totalsBySite.set(wid, (totalsBySite.get(wid) ?? 0) + 1);
+        const list = Array.isArray(resp.competitor_mentions_json) ? resp.competitor_mentions_json : [];
+        const seen = new Set<string>();
+        let siteMap = mentionsBySiteDomain.get(wid);
+        if (!siteMap) {
+          siteMap = new Map<string, number>();
+          mentionsBySiteDomain.set(wid, siteMap);
+        }
+        for (const item of list) {
+          const dom = String((item as Record<string, unknown>)?.domain ?? '')
+            .toLowerCase()
+            .replace(/^www\./, '');
+          const cnt = Number((item as Record<string, unknown>)?.mentionCount ?? 0);
+          if (dom && cnt > 0 && !seen.has(dom)) {
+            seen.add(dom);
+            siteMap.set(dom, (siteMap.get(dom) ?? 0) + 1);
+          }
+        }
+      }
+
+      for (const [wid, total] of totalsBySite.entries()) {
+        if (total <= 0) continue;
+        const rateMap = new Map<string, string>();
+        const siteMap = mentionsBySiteDomain.get(wid);
+        if (siteMap) {
+          for (const [dom, cnt] of siteMap.entries()) {
+            rateMap.set(dom, `${Math.round((cnt / total) * 100)}%`);
+          }
+        }
+        compAiRatesBySite.set(wid, rateMap);
+      }
     }
   }
 
-  const websites: WebsiteProfile[] = websiteRows.map((site) => {
-    const latestJob = crawlJobRows.find((j) => j.website_id === site.id) ?? null;
-    const siteFindings = findingRows.filter((f) => f.website_id === site.id);
-    const latestAiRun = aiRunRows.find((r) => r.website_id === site.id) ?? null;
-    const citCount = citationCountBySite.get(site.id) ?? 0;
-    return buildWebsiteDto(
+  const websites: WebsiteProfile[] = websiteRows.map((site) =>
+    buildWebsiteDto({
       site,
-      competitorRows.filter((c) => c.website_id === site.id),
-      latestJob,
-      siteFindings,
-      latestAiRun,
-      citCount
-    );
-  });
+      competitors: competitorRows.filter((c) => c.website_id === site.id),
+      crawlJobs: crawlJobRows.filter((j) => j.website_id === site.id),
+      siteFindings: findingRows.filter((f) => f.website_id === site.id),
+      aiRuns: aiRunRows.filter((r) => r.website_id === site.id),
+      citationsCount: citationCountBySite.get(site.id) ?? 0,
+      oauthConns: oauthConnRows.filter((o) => o.website_id === site.id),
+      googleSnapshots: googleSnapshotRows.filter((s) => s.website_id === site.id),
+      competitorAiMentionRates: compAiRatesBySite.get(site.id),
+      locationsCount: locationsCountBySite.get(site.id) ?? 0,
+      topRecommendations: recRows.filter((r) => r.website_id === site.id),
+      recentAutopilotActions: autopilotRows.filter((a) => a.website_id === site.id),
+    })
+  );
 
   const platformAdmin = await isPlatformAdminUser(supabase, user);
 

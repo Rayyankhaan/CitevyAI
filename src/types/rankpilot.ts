@@ -82,15 +82,73 @@ export interface TrendPoint {
   month: string;
   google: number;
   ai: number;
+  source?: string;
 }
 
 export interface PlatformShare {
   name: string;
   percent: number;
   barColorClass: string;
+  measured?: boolean;
+  statusLabel?: string;
+  lastRunAt?: string | null;
+}
+
+export interface CompetitorGapItem {
+  id: string;
+  category: 'schema' | 'content_depth' | 'metadata' | 'topic_opportunity' | 'technical';
+  severity: 'High' | 'Medium' | 'Low';
+  title: string;
+  competitorDomain: string;
+  evidence: string;
+  recommendedAction: string;
+  suggestedTopic?: string;
+  competitorUrls: string[];
+}
+
+export interface CompetitorComparisonSnapshot {
+  id: string;
+  competitorId: string;
+  competitorDomain: string;
+  comparedAt: string;
+  pagesSampled: Array<{
+    url: string;
+    httpStatus: number;
+    title: string | null;
+    metaDescription: string | null;
+    h1: string | null;
+    wordCount: number;
+    schemaTypes: string[];
+    responseTimeMs: number | null;
+  }>;
+  extractedTopics: Array<{ topic: string; occurrences: number; urls: string[] }>;
+  gaps: CompetitorGapItem[];
+  ownSummary: {
+    pagesCrawled: number;
+    avgWordCount: number;
+    schemaCoveragePct: number;
+    titleCoveragePct: number;
+    metaDescriptionCoveragePct: number;
+    h1CoveragePct: number;
+    schemaTypes: string[];
+  };
+  competitorSummary: {
+    pagesCrawled: number;
+    indexablePages: number;
+    avgWordCount: number;
+    avgResponseTimeMs: number | null;
+    schemaCoveragePct: number;
+    titleCoveragePct: number;
+    metaDescriptionCoveragePct: number;
+    h1CoveragePct: number;
+    schemaTypes: string[];
+    robotsFound: boolean;
+    sitemapFound: boolean;
+  };
 }
 
 export interface CompetitorRow {
+  id?: string;
   domain: string;
   isSelf?: boolean;
   google: string;
@@ -98,6 +156,20 @@ export interface CompetitorRow {
   local: string;
   schemaCoverage: string;
   domainAuthority: number;
+  crawlStatus?: 'not_crawled' | 'crawling' | 'completed' | 'failed';
+  lastCrawledAt?: string | null;
+  pagesCrawled?: number;
+  indexablePages?: number;
+  avgWordCount?: number | null;
+  avgResponseTimeMs?: number | null;
+  titleCoveragePct?: number | null;
+  metaDescriptionCoveragePct?: number | null;
+  h1CoveragePct?: number | null;
+  schemaTypes?: string[];
+  robotsFound?: boolean | null;
+  sitemapFound?: boolean | null;
+  lastError?: string | null;
+  comparison?: CompetitorComparisonSnapshot | null;
 }
 
 export interface FindingItem {
@@ -111,6 +183,67 @@ export interface FindingItem {
   linkedActionId?: string;
 }
 
+export interface GscDailyPoint {
+  date: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface WebsiteGoogleTelemetrySummary {
+  gscConnected: boolean;
+  gscStatus: GoogleConnectionRecord['status'];
+  gscProperty: string | null;
+  gscClicks: number | null;
+  gscImpressions: number | null;
+  gscCtr: number | null;
+  gscAvgPosition: number | null;
+  gscLastSyncedAt: string | null;
+  gscDailySeries?: GscDailyPoint[];
+  ga4Connected: boolean;
+  ga4Status: GoogleConnectionRecord['status'];
+  ga4Property: string | null;
+  ga4Sessions: number | null;
+  ga4OrganicSessions: number | null;
+  ga4Conversions: number | null;
+  ga4LastSyncedAt: string | null;
+  gbpStatus: GoogleConnectionRecord['status'];
+  gbpEligibility: GoogleConnectionRecord['eligibilityStatus'];
+  gbpLastSyncedAt: string | null;
+}
+
+export type WebsiteVerificationStatus = 'unverified' | 'verified' | 'failed';
+export type WebsiteVerificationMethod = 'dns_txt' | 'html_meta' | 'html_file';
+
+export interface WebsiteCrawlConfig {
+  maxPages: number;
+  maxDepth: number;
+  crawlFrequency: 'manual' | 'daily' | 'weekly';
+  respectRobotsTxt: boolean;
+  checkExternalLinks: boolean;
+}
+
+export interface OverviewRecommendationSummary {
+  id: string;
+  title: string;
+  severity: string;
+  effort: string;
+  status: string;
+  estimatedImpact: string | null;
+  verificationStatus?: string | null;
+}
+
+export interface OverviewAutopilotSummary {
+  id: string;
+  code: string;
+  title: string;
+  lifecycleState: string;
+  category: string;
+  targetUrl: string | null;
+  updatedAt: string;
+}
+
 export interface WebsiteProfile {
   id: string;
   orgId: string;
@@ -119,8 +252,19 @@ export interface WebsiteProfile {
   industry: string;
   regionLabel: string;
   isLiveConnected: boolean;
+  verificationStatus?: WebsiteVerificationStatus;
+  verificationMethod?: WebsiteVerificationMethod;
+  verificationToken?: string | null;
+  verifiedAt?: string | null;
+  verificationError?: string | null;
+  crawlConfig?: WebsiteCrawlConfig;
   lastCrawledAt?: string | null;
   latestCrawlJob?: LiveCrawlJobSummary | null;
+  crawlHistory?: LiveCrawlJobSummary[];
+  lastAiRunAt?: string | null;
+  googleTelemetry?: WebsiteGoogleTelemetrySummary;
+  topRecommendations?: OverviewRecommendationSummary[];
+  recentAutopilotActions?: OverviewAutopilotSummary[];
   kpis: SiteKpis;
   trends: TrendPoint[];
   platforms: PlatformShare[];
@@ -285,6 +429,8 @@ export interface ContentDraftItem {
     suggestedHeadings?: string[];
     internalLinkTargets?: string[];
     usedVerifiedFactKeys?: string[];
+    recommendedSchemaType?: string;
+    recommendedJsonLdSnippet?: string;
   };
   createdAt: string;
 }
@@ -314,7 +460,25 @@ export interface LiveKnowledgeFact {
   last_verified_at: string | null;
 }
 
-export type CrawlJobStatus = 'queued' | 'running' | 'completed' | 'failed';
+export type CrawlJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+export interface LiveCategoryScores {
+  crawlability: number | null;
+  indexability: number | null;
+  metadata: number | null;
+  contentStructure: number | null;
+  internalLinking: number | null;
+  technicalHealth: number | null;
+}
+
+export interface LiveStatusDistribution {
+  status2xx: number;
+  status3xx: number;
+  status4xx: number;
+  status5xx: number;
+  transportError: number;
+  blockedByRobots: number;
+}
 
 export interface LiveCrawlJobSummary {
   id: string;
@@ -322,8 +486,13 @@ export interface LiveCrawlJobSummary {
   pages_discovered: number;
   pages_crawled: number;
   pages_queued: number;
+  pages_failed?: number;
   errors_count: number;
+  duration_ms?: number | null;
   technical_score: number | null;
+  previous_score?: number | null;
+  category_scores_json?: LiveCategoryScores | null;
+  status_distribution_json?: LiveStatusDistribution | null;
   critical_count: number;
   high_count: number;
   medium_count: number;
@@ -386,6 +555,8 @@ export interface LiveSeoFinding {
   recommended_fix: string;
   confidence: number;
   status: 'open' | 'queued' | 'resolved' | 'dismissed';
+  verification_status?: 'unverified' | 'verified_open' | 'verified_fixed' | 'uninspected_in_latest_crawl';
+  resolved_in_crawl_job_id?: string | null;
   detected_at: string;
 }
 
@@ -449,6 +620,10 @@ export interface LiveRecommendation {
   suggested_action: string | null;
   implementation_guidance: string | null;
   status: 'pending' | 'approved' | 'dismissed' | 'completed' | 'new' | 'queued';
+  assigned_to?: string | null;
+  rejected_reason?: string | null;
+  verification_status?: 'unverified' | 'verified_fixed' | 'still_failing' | 'manual_completed';
+  verified_by_crawl_id?: string | null;
   created_at: string;
 }
 
@@ -979,6 +1154,7 @@ export interface GoogleConnectionRecord {
   scopes: string[];
   lastSyncedAt: string | null;
   lastError: string | null;
+  availableProperties?: Array<{ id: string; label: string }>;
   latestSnapshot?: {
     propertyIdentifier: string;
     dateRangeStart: string;

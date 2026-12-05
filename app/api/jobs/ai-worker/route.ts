@@ -33,9 +33,37 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const staleIso = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { data: staleJobs } = await admin
+    .from('background_jobs')
+    .select('id, attempts')
+    .eq('job_type', 'ai_visibility_batch')
+    .eq('status', 'running')
+    .lt('updated_at', staleIso)
+    .limit(5);
+
+  for (const stale of staleJobs ?? []) {
+    const attempts = Number(stale.attempts ?? 1);
+    if (attempts < 3) {
+      await admin
+        .from('background_jobs')
+        .update({
+          status: 'queued',
+          run_after: new Date(Date.now() + attempts * 60_000).toISOString(),
+          last_error: 'Recovered stale running AI batch job.',
+        })
+        .eq('id', stale.id);
+    } else {
+      await admin
+        .from('background_jobs')
+        .update({ status: 'failed', last_error: 'Exceeded maximum AI worker retry attempts (3).' })
+        .eq('id', stale.id);
+    }
+  }
+
   const { data: queuedJobs, error } = await admin
     .from('background_jobs')
-    .select('id, organization_id, website_id, payload')
+    .select('id, organization_id, website_id, payload, attempts')
     .eq('job_type', 'ai_visibility_batch')
     .eq('status', 'queued')
     .lte('run_after', new Date().toISOString())
@@ -72,32 +100,52 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    await executeVisibilitySamplingRun({
-      supabase: admin,
-      runId,
-      backgroundJobId: String(job.id),
-      organizationId: String(job.organization_id),
-      websiteId: String(job.website_id),
-      brandName: String(website.business_name),
-      brandDomain: String(website.domain),
-      defaultCompetitors: (competitors ?? []).map((c) => String(c.domain)),
-      prompts: prompts.map((p) => ({
-        id: String(p.id),
-        prompt_text: String(p.prompt_text),
-        topic: String(p.topic ?? 'General'),
-        country: String(p.country ?? payload.country ?? 'IN'),
-        language: String(p.language ?? payload.language ?? 'en'),
-        target_brand: p.target_brand ? String(p.target_brand) : null,
-        competitors_json: Array.isArray(p.competitors_json) ? (p.competitors_json as string[]) : null,
-      })),
-      providerId: (typeof payload.provider === 'string' ? payload.provider : 'gemini') as SupportedAiProviderId,
-      modelId: typeof payload.model_id === 'string' ? payload.model_id : undefined,
-      enableGrounding: typeof payload.enable_grounding === 'boolean' ? payload.enable_grounding : true,
-      country: typeof payload.country === 'string' ? payload.country : 'IN',
-      language: typeof payload.language === 'string' ? payload.language : 'en',
-    });
-
-    processed += 1;
+    const nextAttempts = Number(job.attempts ?? 0) + 1;
+    try {
+      await executeVisibilitySamplingRun({
+        supabase: admin,
+        runId,
+        backgroundJobId: String(job.id),
+        organizationId: String(job.organization_id),
+        websiteId: String(job.website_id),
+        brandName: String(website.business_name),
+        brandDomain: String(website.domain),
+        defaultCompetitors: (competitors ?? []).map((c) => String(c.domain)),
+        prompts: prompts.map((p) => ({
+          id: String(p.id),
+          prompt_text: String(p.prompt_text),
+          topic: String(p.topic ?? 'General'),
+          country: String(p.country ?? payload.country ?? 'IN'),
+          language: String(p.language ?? payload.language ?? 'en'),
+          target_brand: p.target_brand ? String(p.target_brand) : null,
+          competitors_json: Array.isArray(p.competitors_json) ? (p.competitors_json as string[]) : null,
+        })),
+        providerId: (typeof payload.provider === 'string' ? payload.provider : 'gemini') as SupportedAiProviderId,
+        modelId: typeof payload.model_id === 'string' ? payload.model_id : undefined,
+        enableGrounding: typeof payload.enable_grounding === 'boolean' ? payload.enable_grounding : true,
+        country: typeof payload.country === 'string' ? payload.country : 'IN',
+        language: typeof payload.language === 'string' ? payload.language : 'en',
+      });
+      processed += 1;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI batch execution error';
+      if (nextAttempts < 3) {
+        await admin
+          .from('background_jobs')
+          .update({
+            status: 'queued',
+            attempts: nextAttempts,
+            run_after: new Date(Date.now() + nextAttempts * 60_000).toISOString(),
+            last_error: msg,
+          })
+          .eq('id', job.id);
+      } else {
+        await admin
+          .from('background_jobs')
+          .update({ status: 'failed', attempts: nextAttempts, last_error: msg })
+          .eq('id', job.id);
+      }
+    }
   }
 
   serverLog('info', 'worker.ai_visibility_sweep_completed', { processed });

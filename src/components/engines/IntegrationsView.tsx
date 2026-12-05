@@ -51,6 +51,7 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
   const [webhookSecret, setWebhookSecret] = useState('');
   const [testConnection, setTestConnection] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [selectedPropertyMap, setSelectedPropertyMap] = useState<Record<string, string>>({});
 
   const loadAll = useCallback(async () => {
     if (isReadOnlySample || !site.id) return;
@@ -72,8 +73,18 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
       setLiveIntegrations(cmsRes.data.integrations);
     }
     if (googleRes) {
-      setGoogleConns(googleRes.connections ?? []);
+      const conns = (googleRes.connections ?? []) as GoogleConnectionRecord[];
+      setGoogleConns(conns);
       setGoogleOAuthConfigured(Boolean(googleRes.googleOAuthConfigured));
+      setSelectedPropertyMap((prev) => {
+        const next = { ...prev };
+        for (const c of conns) {
+          if (!next[c.service]) {
+            next[c.service] = c.selectedProperty ?? c.availableProperties?.[0]?.id ?? '';
+          }
+        }
+        return next;
+      });
     }
     if (healthRes?.logs) {
       setAuditLogs(healthRes.logs);
@@ -105,6 +116,28 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
       return;
     }
     window.location.href = data.authUrl;
+  };
+
+  const selectGoogleProperty = async (service: GoogleServiceId, propertyId: string) => {
+    if (!propertyId) return;
+    setErrorMsg('');
+    const res = await fetch('/api/google/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'select_property',
+        websiteId: site.id,
+        service,
+        propertyId,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setErrorMsg(data.error ?? `Failed selecting ${service.toUpperCase()} property.`);
+      return;
+    }
+    onNotify(`Saved ${service.toUpperCase()} property (${propertyId}).`);
+    await syncGoogleTelemetry(service);
   };
 
   const syncGoogleTelemetry = async (service: GoogleServiceId) => {
@@ -208,6 +241,11 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
   const renderGooglePanel = (service: GoogleServiceId) => {
     const conn = googleConns.find((c) => c.service === service);
     const snap = conn?.latestSnapshot;
+    const summary = (snap?.summary ?? {}) as Record<string, unknown>;
+    const rows = Array.isArray(snap?.rows) ? snap!.rows : [];
+    const availableProps = conn?.availableProperties ?? [];
+    const selectedPropVal =
+      selectedPropertyMap[service] ?? conn?.selectedProperty ?? availableProps[0]?.id ?? '';
     const title =
       service === 'gsc'
         ? 'Google Search Console (GSC)'
@@ -225,7 +263,19 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
               {!googleOAuthConfigured && ' Server env GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET currently unconfigured.'}
             </p>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold uppercase bg-[var(--glass)] border border-[var(--line)] text-[#8da6ff]">
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold uppercase ${
+              conn?.status === 'connected'
+                ? 'bg-[rgba(34,197,94,0.14)] text-[#4ade80]'
+                : conn?.status === 'pending_property'
+                ? 'bg-[rgba(245,158,11,0.14)] text-[#fbbf24]'
+                : conn?.status === 'token_expired' ||
+                  conn?.status === 'insufficient_permissions' ||
+                  conn?.status === 'error'
+                ? 'bg-[rgba(239,68,68,0.14)] text-[#fca5a5]'
+                : 'bg-[var(--glass)] border border-[var(--line)] text-[var(--muted)]'
+            }`}
+          >
             {conn?.status.replace('_', ' ') ?? 'not connected'}
           </span>
         </div>
@@ -245,6 +295,35 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
           </div>
         )}
 
+        {availableProps.length > 0 && (
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--glass)] p-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <label className="text-[12px] font-medium text-[var(--text)] shrink-0">
+              Property / Account:
+            </label>
+            <select
+              value={selectedPropVal}
+              onChange={(e) =>
+                setSelectedPropertyMap((prev) => ({ ...prev, [service]: e.target.value }))
+              }
+              className="flex-1 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--elevated)] font-mono text-[12px] text-[var(--text)]"
+            >
+              {availableProps.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} ({p.id})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!selectedPropVal}
+              onClick={() => selectGoogleProperty(service, selectedPropVal)}
+              className="h-9 px-3.5 rounded-lg rp-btn-primary text-[12px] font-semibold whitespace-nowrap disabled:opacity-50"
+            >
+              Save Property &amp; Sync
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -253,7 +332,7 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
           >
             {conn?.status === 'connected' ? `Reconnect ${service.toUpperCase()} OAuth` : `Connect ${service.toUpperCase()} via Google OAuth`}
           </button>
-          {conn?.status === 'connected' && (
+          {(conn?.status === 'connected' || conn?.selectedProperty) && (
             <>
               <button
                 type="button"
@@ -274,18 +353,94 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
         </div>
 
         {snap ? (
-          <div className="pt-3 border-t border-[var(--line)] flex flex-col gap-3">
+          <div className="pt-3 border-t border-[var(--line)] flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
               <span>
                 Property: <strong className="font-mono text-[var(--text)]">{snap.propertyIdentifier}</strong>
               </span>
               <span>
-                Range: {snap.dateRangeStart} to {snap.dateRangeEnd} · Retrieved {snap.retrievedAt.slice(0, 16).replace('T', ' ')}
+                Range: {snap.dateRangeStart} to {snap.dateRangeEnd} · Retrieved {snap.retrievedAt.slice(0, 16).replace('T', ' ')} UTC
               </span>
             </div>
-            <pre className="p-3 rounded-lg bg-[var(--glass)] border border-[var(--line)] font-mono text-[11.5px] text-[var(--text)] overflow-x-auto">
-              {JSON.stringify(snap.summary, null, 2)}
-            </pre>
+
+            {service === 'gsc' && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Clicks</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {Number(summary.clicks ?? 0).toLocaleString()}
+                  </b>
+                </div>
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Impressions</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {Number(summary.impressions ?? 0).toLocaleString()}
+                  </b>
+                </div>
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Average CTR</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {summary.ctr !== undefined ? `${summary.ctr}%` : '—'}
+                  </b>
+                </div>
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Average Position</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {summary.avgPosition !== undefined ? String(summary.avgPosition) : '—'}
+                  </b>
+                </div>
+              </div>
+            )}
+
+            {service === 'ga4' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Total Sessions</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {Number(summary.sessions ?? 0).toLocaleString()}
+                  </b>
+                </div>
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Organic Search Sessions</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {Number(summary.organicSessions ?? 0).toLocaleString()}
+                  </b>
+                </div>
+                <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--glass)]">
+                  <span className="text-[11px] text-[var(--muted)]">Conversions</span>
+                  <b className="block text-[20px] font-semibold text-[var(--text)] tabular-nums">
+                    {Number(summary.conversions ?? 0).toLocaleString()}
+                  </b>
+                </div>
+              </div>
+            )}
+
+            {rows.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--line)] text-[10.5px] uppercase tracking-[0.08em] text-[var(--muted-2)]">
+                      {Object.keys(rows[0]).slice(0, 6).map((col) => (
+                        <th key={col} className="px-3 py-2 font-medium">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--line)]">
+                    {rows.slice(0, 12).map((row, idx) => (
+                      <tr key={idx}>
+                        {Object.keys(rows[0]).slice(0, 6).map((col) => (
+                          <td key={col} className="px-3 py-2 text-[12px] text-[var(--text)] font-mono truncate max-w-[260px]">
+                            {typeof row[col] === 'object' ? JSON.stringify(row[col]) : String(row[col] ?? '—')}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-[12px] text-[var(--muted-2)]">

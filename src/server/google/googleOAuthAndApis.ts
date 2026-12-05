@@ -267,19 +267,34 @@ export async function queryGscAnalytics(
     params.siteUrl
   )}/searchAnalytics/query`;
 
-  const res = await fetchFn(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      startDate: params.startDate,
-      endDate: params.endDate,
-      dimensions: ['query', 'page'],
-      rowLimit: 50,
+  const [res, dailyRes] = await Promise.all([
+    fetchFn(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        startDate: params.startDate,
+        endDate: params.endDate,
+        dimensions: ['query', 'page'],
+        rowLimit: 50,
+      }),
     }),
-  });
+    fetchFn(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        startDate: params.startDate,
+        endDate: params.endDate,
+        dimensions: ['date'],
+        rowLimit: 90,
+      }),
+    }).catch(() => null),
+  ]);
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -296,6 +311,36 @@ export async function queryGscAnalytics(
     }>;
   };
 
+  let dailySeries: Array<{
+    date: string;
+    clicks: number;
+    impressions: number;
+    ctr: number;
+    position: number;
+  }> = [];
+
+  if (dailyRes && dailyRes.ok) {
+    const dailyJson = (await dailyRes.json().catch(() => ({}))) as {
+      rows?: Array<{
+        keys?: string[];
+        clicks?: number;
+        impressions?: number;
+        ctr?: number;
+        position?: number;
+      }>;
+    };
+    dailySeries = (dailyJson.rows ?? [])
+      .map((r) => ({
+        date: String(r.keys?.[0] ?? ''),
+        clicks: Number(r.clicks ?? 0),
+        impressions: Number(r.impressions ?? 0),
+        ctr: Number(((r.ctr ?? 0) * 100).toFixed(2)),
+        position: Number((r.position ?? 0).toFixed(1)),
+      }))
+      .filter((d) => Boolean(d.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   const rows = (json.rows ?? []).map((r) => ({
     query: r.keys?.[0] ?? '',
     page: r.keys?.[1] ?? '',
@@ -305,10 +350,20 @@ export async function queryGscAnalytics(
     position: Number((r.position ?? 0).toFixed(1)),
   }));
 
-  const totalClicks = rows.reduce((s, r) => s + r.clicks, 0);
-  const totalImpressions = rows.reduce((s, r) => s + r.impressions, 0);
+  const totalClicks =
+    dailySeries.length > 0
+      ? dailySeries.reduce((s, d) => s + d.clicks, 0)
+      : rows.reduce((s, r) => s + r.clicks, 0);
+  const totalImpressions =
+    dailySeries.length > 0
+      ? dailySeries.reduce((s, d) => s + d.impressions, 0)
+      : rows.reduce((s, r) => s + r.impressions, 0);
   const avgPosition =
-    rows.length > 0 ? Number((rows.reduce((s, r) => s + r.position, 0) / rows.length).toFixed(1)) : 0;
+    dailySeries.length > 0
+      ? Number((dailySeries.reduce((s, d) => s + d.position, 0) / dailySeries.length).toFixed(1))
+      : rows.length > 0
+      ? Number((rows.reduce((s, r) => s + r.position, 0) / rows.length).toFixed(1))
+      : 0;
 
   return {
     summary: {
@@ -317,6 +372,7 @@ export async function queryGscAnalytics(
       ctr: totalImpressions > 0 ? Number(((totalClicks / totalImpressions) * 100).toFixed(2)) : 0,
       avgPosition,
       queryCount: rows.length,
+      dailySeries,
     },
     rows,
   };
@@ -459,7 +515,7 @@ export async function loadGoogleConnectionsSummary(params: {
     params.supabase
       .from('oauth_connections')
       .select(
-        'id, service, status, eligibility_status, account_email, selected_property, selected_property_label, scopes, last_synced_at, last_error'
+        'id, service, status, eligibility_status, account_email, selected_property, selected_property_label, scopes, last_synced_at, last_error, metadata_json'
       )
       .eq('website_id', params.websiteId),
     params.supabase
@@ -474,6 +530,8 @@ export async function loadGoogleConnectionsSummary(params: {
   return services.map((service) => {
     const conn = (connRows ?? []).find((c) => c.service === service);
     const snap = (snapRows ?? []).find((s) => s.service === service);
+    const meta = (conn?.metadata_json ?? {}) as { availableProperties?: Array<{ id: string; label: string }> };
+    const availableProperties = Array.isArray(meta.availableProperties) ? meta.availableProperties : [];
 
     return {
       id: conn?.id ? String(conn.id) : undefined,
@@ -488,6 +546,7 @@ export async function loadGoogleConnectionsSummary(params: {
       scopes: Array.isArray(conn?.scopes) ? conn.scopes.map(String) : GOOGLE_SERVICE_META[service].scopes,
       lastSyncedAt: conn?.last_synced_at ? String(conn.last_synced_at) : null,
       lastError: conn?.last_error ? String(conn.last_error) : null,
+      availableProperties,
       latestSnapshot: snap
         ? {
             propertyIdentifier: String(snap.property_identifier),

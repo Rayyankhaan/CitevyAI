@@ -26,8 +26,36 @@ export interface SeoFindingDraft {
   confidence: number;
 }
 
+export interface SeoCategoryScores {
+  crawlability: number | null;
+  indexability: number | null;
+  metadata: number | null;
+  contentStructure: number | null;
+  internalLinking: number | null;
+  technicalHealth: number | null;
+}
+
+export interface CrawlStatusDistribution {
+  status2xx: number;
+  status3xx: number;
+  status4xx: number;
+  status5xx: number;
+  transportError: number;
+  blockedByRobots: number;
+}
+
 export interface SeoAnalysisSummary {
   technicalScore: number;
+  overallScoreOrNull: number | null;
+  scoreDisplay: string;
+  evidenceSufficiency: 'sufficient' | 'insufficient_data';
+  categoryScores: SeoCategoryScores;
+  statusDistribution: CrawlStatusDistribution;
+  scoringMethodology: {
+    formula: string;
+    weights: Record<keyof SeoCategoryScores, number>;
+    note: string;
+  };
   criticalCount: number;
   highCount: number;
   mediumCount: number;
@@ -74,18 +102,38 @@ export function analyzeTechnicalSeo(input: {
 
   // 1. Robots.txt & Sitemap Site-Level Checks
   if (!robots.found) {
-    addFinding({
-      ruleId: 'robots_txt_missing',
-      engine: 'Crawler',
-      category: 'robots_sitemap',
-      severity: 'Low',
-      title: 'robots.txt not found at site root',
-      description: `Requesting ${robots.robotsUrl} returned HTTP ${robots.fetchStatus || 'network error'}. While crawlers are permitted by default without robots.txt, an explicit policy clarifies search and AI crawler permissions.`,
-      affectedUrl: robots.robotsUrl,
-      evidence: [`HTTP status: ${robots.fetchStatus || 'unavailable'}`],
-      recommendedFix: 'Publish a clean /robots.txt declaring sitemap location and explicit directives for search and AI crawlers.',
-      confidence: 100,
-    });
+    if (robots.fetchStatus === 0) {
+      addFinding({
+        ruleId: 'robots_txt_fetch_failed',
+        engine: 'Crawler',
+        category: 'robots_sitemap',
+        severity: 'Medium',
+        title: 'Unable to fetch robots.txt (crawler connection or DNS error)',
+        description: `The crawler could not retrieve ${robots.robotsUrl} before receiving an HTTP response${robots.fetchError ? ` (${robots.fetchError})` : ''}.`,
+        affectedUrl: robots.robotsUrl,
+        evidence: [
+          'HTTP status: 0 (no HTTP response received)',
+          ...(robots.fetchError ? [`Diagnostic: ${robots.fetchError}`] : []),
+        ],
+        recommendedFix:
+          'Verify DNS resolution, TLS connectivity, and firewall/WAF rules allowing crawler requests to /robots.txt, then re-run the crawl.',
+        confidence: 100,
+      });
+    } else {
+      addFinding({
+        ruleId: 'robots_txt_missing',
+        engine: 'Crawler',
+        category: 'robots_sitemap',
+        severity: 'Low',
+        title: 'robots.txt not found at site root',
+        description: `Requesting ${robots.robotsUrl} returned HTTP ${robots.fetchStatus}. While crawlers are permitted by default without robots.txt, an explicit policy clarifies search and AI crawler permissions.`,
+        affectedUrl: robots.robotsUrl,
+        evidence: [`HTTP status: ${robots.fetchStatus}`],
+        recommendedFix:
+          'Publish a clean /robots.txt declaring sitemap location and explicit directives for search and AI crawlers.',
+        confidence: 100,
+      });
+    }
   } else if (robots.parseErrors.length > 0) {
     addFinding({
       ruleId: 'robots_txt_parse_errors',
@@ -104,18 +152,36 @@ export function analyzeTechnicalSeo(input: {
   const validSitemaps = sitemaps.filter((s) => s.valid);
   if (validSitemaps.length === 0) {
     const smErrors = sitemaps.flatMap((s) => s.errors).slice(0, 4);
-    addFinding({
-      ruleId: 'sitemap_missing_or_invalid',
-      engine: 'SEO',
-      category: 'robots_sitemap',
-      severity: 'High',
-      title: 'No valid XML sitemap discovered',
-      description: 'Neither robots.txt Sitemap declarations nor /sitemap.xml returned a valid XML sitemap.',
-      affectedUrl: `https://${domain}/sitemap.xml`,
-      evidence: smErrors.length > 0 ? smErrors : ['No valid <urlset> or <sitemapindex> found.'],
-      recommendedFix: 'Generate a valid XML sitemap listing canonical indexable URLs and declare it via Sitemap: in /robots.txt.',
-      confidence: 95,
-    });
+    const allSitemapFetchesFailed = sitemaps.length > 0 && sitemaps.every((s) => s.fetchStatus === 0);
+    if (allSitemapFetchesFailed) {
+      addFinding({
+        ruleId: 'sitemap_fetch_failed',
+        engine: 'Crawler',
+        category: 'robots_sitemap',
+        severity: 'Medium',
+        title: 'Unable to fetch XML sitemap (crawler connection or DNS error)',
+        description:
+          'The crawler could not reach the XML sitemap endpoints due to a DNS, SSRF, timeout, or transport error before receiving an HTTP response.',
+        affectedUrl: sitemaps[0]?.sitemapUrl ?? `https://${domain}/sitemap.xml`,
+        evidence: smErrors.length > 0 ? smErrors : ['HTTP Status: 0 (no HTTP response received)'],
+        recommendedFix:
+          'Verify DNS, TLS, and network reachability for the sitemap URL, then re-run the crawl to confirm sitemap status.',
+        confidence: 100,
+      });
+    } else {
+      addFinding({
+        ruleId: 'sitemap_missing_or_invalid',
+        engine: 'SEO',
+        category: 'robots_sitemap',
+        severity: 'High',
+        title: 'No valid XML sitemap discovered',
+        description: 'Neither robots.txt Sitemap declarations nor /sitemap.xml returned a valid XML sitemap.',
+        affectedUrl: `https://${domain}/sitemap.xml`,
+        evidence: smErrors.length > 0 ? smErrors : ['No valid <urlset> or <sitemapindex> found.'],
+        recommendedFix: 'Generate a valid XML sitemap listing canonical indexable URLs and declare it via Sitemap: in /robots.txt.',
+        confidence: 95,
+      });
+    }
   }
 
   // Check if sitemap URLs are blocked by robots.txt
@@ -186,19 +252,96 @@ export function analyzeTechnicalSeo(input: {
       continue;
     }
 
-    // HTTP 4xx / 5xx or failed fetch
-    if (page.httpStatus === 0 || page.httpStatus >= 400) {
+    // Crawler transport / DNS / SSRF / timeout failure (no HTTP status received)
+    if (page.httpStatus === 0) {
+      const errText = page.errorMessage ?? 'No HTTP response received';
+      const kind = page.fetchFailureKind;
+
+      const isSsrf =
+        kind === 'ssrf_blocked' ||
+        /ssrf guard blocked|restricted|private or reserved ip|disallowed url protocol|non-standard port|embedded url credentials/i.test(
+          errText
+        );
+      const isDns =
+        kind === 'dns_failed' ||
+        kind === 'invalid_dns_record' ||
+        /dns lookup failed|dns returned no|invalid or undefined ip|malformed ip|enotfound|eai_again/i.test(
+          errText
+        );
+      const isTimeout = kind === 'timeout' || /timed out/i.test(errText);
+
+      if (isSsrf) {
+        addFinding({
+          ruleId: 'crawl_ssrf_blocked',
+          engine: 'Crawler',
+          category: 'technical',
+          severity: 'High',
+          title: 'URL blocked by SSRF security policy',
+          description: `The SSRF-hardened crawler refused to fetch ${targetUrl} because it resolved to a restricted, private, or non-standard network target.`,
+          affectedUrl: targetUrl,
+          evidence: ['HTTP Status: 0 (blocked prior to socket connection)', `Policy reason: ${errText}`],
+          recommendedFix:
+            'Ensure this URL and any redirect targets resolve exclusively to public HTTP/HTTPS hosts on standard ports (80/443).',
+          confidence: 100,
+        });
+      } else if (isDns) {
+        addFinding({
+          ruleId: 'crawl_dns_failed',
+          engine: 'Crawler',
+          category: 'technical',
+          severity: 'Critical',
+          title: 'DNS resolution failed during crawl',
+          description: `The crawler could not resolve ${targetUrl} to a valid public IP address (${errText}).`,
+          affectedUrl: targetUrl,
+          evidence: ['HTTP Status: 0 (DNS resolution did not complete)', `Diagnostic: ${errText}`],
+          recommendedFix:
+            'Verify public DNS A/AAAA records exist for this hostname, return valid public IPs, and propagate cleanly before re-crawling.',
+          confidence: 100,
+        });
+      } else if (isTimeout) {
+        addFinding({
+          ruleId: 'crawl_request_timeout',
+          engine: 'Crawler',
+          category: 'technical',
+          severity: 'High',
+          title: 'Crawler request timed out',
+          description: `Fetching ${targetUrl} timed out before a complete HTTP response was received (${errText}).`,
+          affectedUrl: targetUrl,
+          evidence: ['HTTP Status: 0 (request timed out)', `Diagnostic: ${errText}`],
+          recommendedFix:
+            'Inspect origin server response times and firewall/bot-protection rules, then re-run the crawl.',
+          confidence: 100,
+        });
+      } else {
+        addFinding({
+          ruleId: 'crawl_fetch_error',
+          engine: 'Crawler',
+          category: 'technical',
+          severity: 'High',
+          title: 'Crawler transport or connection failure',
+          description: `The crawler could not complete the request to ${targetUrl} before receiving an HTTP response (${errText}).`,
+          affectedUrl: targetUrl,
+          evidence: ['HTTP Status: 0 (no HTTP response received)', `Diagnostic: ${errText}`],
+          recommendedFix:
+            'Inspect DNS resolution, TLS certificate chain, network reachability, and origin firewall rules, then re-run the crawl.',
+          confidence: 100,
+        });
+      }
+      continue;
+    }
+
+    // Actual HTTP 4xx / 5xx website error responses
+    if (page.httpStatus >= 400) {
       addFinding({
         ruleId: 'http_4xx_5xx',
         engine: 'SEO',
         category: 'technical',
         severity: 'Critical',
-        title: page.httpStatus >= 500
-          ? `Server error (HTTP ${page.httpStatus})`
-          : page.httpStatus >= 400
-          ? `Client error (HTTP ${page.httpStatus})`
-          : 'Page fetch failed',
-        description: `${targetUrl} failed to return a healthy 2xx HTML response (${page.errorMessage ?? `HTTP ${page.httpStatus}`}).`,
+        title:
+          page.httpStatus >= 500
+            ? `Server error (HTTP ${page.httpStatus})`
+            : `Client error (HTTP ${page.httpStatus})`,
+        description: `${targetUrl} returned HTTP ${page.httpStatus}${page.errorMessage ? ` (${page.errorMessage})` : ''}.`,
         affectedUrl: targetUrl,
         evidence: [
           `HTTP Status: ${page.httpStatus}`,
@@ -208,6 +351,27 @@ export function analyzeTechnicalSeo(input: {
           page.httpStatus >= 500
             ? 'Investigate server logs and restore stable 200 OK responses.'
             : 'Restore the missing page, or 301-redirect internal references to the appropriate live URL.',
+        confidence: 100,
+      });
+      continue;
+    }
+
+    // Non-HTML response rejected by HTML content-type filter (e.g., PDF/JSON/binary)
+    if (
+      page.fetchFailureKind === 'unsupported_content_type' ||
+      (page.errorMessage && page.errorMessage.startsWith('Unsupported Content-Type'))
+    ) {
+      addFinding({
+        ruleId: 'non_html_crawl_target',
+        engine: 'Crawler',
+        category: 'technical',
+        severity: 'Low',
+        title: `Non-HTML content type skipped (${page.contentType || 'unknown'})`,
+        description: `${targetUrl} returned HTTP ${page.httpStatus} with Content-Type "${page.contentType || 'unspecified'}", so HTML on-page checks were skipped.`,
+        affectedUrl: targetUrl,
+        evidence: [`HTTP Status: ${page.httpStatus}`, `Content-Type: ${page.contentType || 'unspecified'}`],
+        recommendedFix:
+          'Exclude non-HTML documents or asset downloads from HTML crawl targets if they are not meant to be indexed as web pages.',
         confidence: 100,
       });
       continue;
@@ -787,17 +951,132 @@ export function analyzeTechnicalSeo(input: {
   }
 
   // Deterministic weighted score normalized by crawled pages
+  const reachablePages = pages.filter((p) => !p.blockedByRobots && p.httpStatus > 0);
+  const evidenceSufficiency: 'sufficient' | 'insufficient_data' =
+    reachablePages.length === 0 ? 'insufficient_data' : 'sufficient';
+
+  const statusDistribution: CrawlStatusDistribution = {
+    status2xx: 0,
+    status3xx: 0,
+    status4xx: 0,
+    status5xx: 0,
+    transportError: 0,
+    blockedByRobots: 0,
+  };
+  for (const p of pages) {
+    if (p.blockedByRobots) statusDistribution.blockedByRobots += 1;
+    else if (p.httpStatus === 0) statusDistribution.transportError += 1;
+    else if (p.httpStatus >= 200 && p.httpStatus < 300) statusDistribution.status2xx += 1;
+    else if (p.httpStatus >= 300 && p.httpStatus < 400) statusDistribution.status3xx += 1;
+    else if (p.httpStatus >= 400 && p.httpStatus < 500) statusDistribution.status4xx += 1;
+    else statusDistribution.status5xx += 1;
+  }
+
+  const penaltyForRules = (predicate: (f: SeoFindingDraft) => boolean): number => {
+    const matched = findings.filter(predicate);
+    const raw = matched.reduce((acc, f) => {
+      if (f.severity === 'Critical') return acc + 18;
+      if (f.severity === 'High') return acc + 10;
+      if (f.severity === 'Medium') return acc + 4;
+      return acc + 1.5;
+    }, 0);
+    const norm = Math.max(1, Math.sqrt(Math.max(1, reachablePages.length || pages.length)));
+    return Math.max(0, Math.min(100, Math.round(100 - raw / norm)));
+  };
+
+  const crawlabilityRules = new Set([
+    'crawl_dns_failed',
+    'crawl_ssrf_blocked',
+    'crawl_request_timeout',
+    'crawl_fetch_error',
+    'http_4xx_5xx',
+    'redirect_loop',
+    'redirect_chain',
+    'robots_txt_fetch_failed',
+    'robots_txt_parse_errors',
+    'sitemap_fetch_failed',
+    'sitemap_missing_or_invalid',
+  ]);
+  const metadataRules = new Set([
+    'missing_title',
+    'duplicate_title',
+    'title_too_long',
+    'title_too_short',
+    'missing_meta_description',
+    'duplicate_meta_description',
+  ]);
+  const contentRules = new Set([
+    'missing_h1',
+    'multiple_h1',
+    'empty_heading',
+    'skipped_heading_hierarchy',
+    'images_missing_alt',
+    'images_missing_dimensions',
+  ]);
+  const linkingRules = new Set([
+    'broken_internal_link',
+    'broken_external_link',
+    'orphan_page',
+    'excessive_internal_links',
+    'redirecting_internal_link',
+  ]);
+
+  const categoryScores: SeoCategoryScores =
+    evidenceSufficiency === 'insufficient_data'
+      ? {
+          crawlability: pages.length > 0 ? penaltyForRules((f) => crawlabilityRules.has(f.ruleId)) : null,
+          indexability: null,
+          metadata: null,
+          contentStructure: null,
+          internalLinking: null,
+          technicalHealth: null,
+        }
+      : {
+          crawlability: penaltyForRules((f) => crawlabilityRules.has(f.ruleId)),
+          indexability: penaltyForRules(
+            (f) => f.category === 'indexability' || f.ruleId === 'sitemap_urls_blocked'
+          ),
+          metadata: penaltyForRules((f) => metadataRules.has(f.ruleId)),
+          contentStructure: penaltyForRules((f) => contentRules.has(f.ruleId)),
+          internalLinking: penaltyForRules((f) => linkingRules.has(f.ruleId)),
+          technicalHealth: penaltyForRules(
+            (f) =>
+              (f.category === 'technical' || f.category === 'performance') &&
+              !crawlabilityRules.has(f.ruleId)
+          ),
+        };
+
+  const weights: Record<keyof SeoCategoryScores, number> = {
+    crawlability: 0.2,
+    indexability: 0.2,
+    metadata: 0.15,
+    contentStructure: 0.15,
+    internalLinking: 0.15,
+    technicalHealth: 0.15,
+  };
+
   const denominator = Math.max(1, pages.length);
   const weightedPenalty =
     (criticalCount * 8 + highCount * 4 + mediumCount * 1.5 + lowCount * 0.5) /
     Math.max(1, Math.sqrt(denominator));
-  const technicalScore = Math.max(0, Math.min(100, Math.round(100 - weightedPenalty)));
+  const rawOverall = Math.max(0, Math.min(100, Math.round(100 - weightedPenalty)));
+  const technicalScore = evidenceSufficiency === 'insufficient_data' ? 0 : rawOverall;
 
   const indexableCount = pages.filter((p) => p.isIndexable).length;
   const nonIndexableCount = pages.length - indexableCount;
 
   return {
     technicalScore,
+    overallScoreOrNull: evidenceSufficiency === 'insufficient_data' ? null : technicalScore,
+    scoreDisplay: evidenceSufficiency === 'insufficient_data' ? 'Not enough data' : `${technicalScore}/100`,
+    evidenceSufficiency,
+    categoryScores,
+    statusDistribution,
+    scoringMethodology: {
+      formula: '100 - ((Critical*8 + High*4 + Medium*1.5 + Low*0.5) / sqrt(pages_crawled)) across 6 weighted audit categories.',
+      weights,
+      note: 'Measures observed on-site crawl health from fetched HTML and HTTP responses. Does not measure or predict Google search rankings.',
+    },
     criticalCount,
     highCount,
     mediumCount,

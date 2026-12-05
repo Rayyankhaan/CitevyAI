@@ -18,7 +18,9 @@ export const LocalSeoView: React.FC<LocalSeoViewProps> = ({
   onSyncViaAutoPilot,
   onNotify,
 }) => {
-  const [locations, setLocations] = useState<LocalLocationExtended[]>(LOCAL_LOCATIONS);
+  const [locations, setLocations] = useState<LocalLocationExtended[]>(
+    isReadOnlySample ? LOCAL_LOCATIONS : []
+  );
   const [replyTarget, setReplyTarget] = useState<LocalLocationExtended | null>(null);
   const [replyText, setReplyText] = useState(
     'Thank you for visiting! We appreciate your feedback and look forward to seeing you again.'
@@ -87,10 +89,9 @@ export const LocalSeoView: React.FC<LocalSeoViewProps> = ({
   const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyTarget) return;
-    setLocations((prev) =>
-      prev.map((loc) => (loc.id === replyTarget.id ? { ...loc, unansweredReviews: 0 } : loc))
+    onNotify(
+      `Prepared reply draft for ${replyTarget.name}. Live GBP review posting requires Google Business Profile API quota approval.`
     );
-    onNotify(`Queued review response draft for ${replyTarget.name}.`);
     setReplyTarget(null);
   };
 

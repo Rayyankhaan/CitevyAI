@@ -120,4 +120,117 @@ describe('Technical SEO Analyzer & Deterministic Crawl Pipeline', () => {
       expect(r.estimatedImpact).not.toMatch(/\+\d+% traffic/i);
     }
   });
+
+  it('crawls a healthy public domain across IPv4/IPv6 records cleanly with full indexability', async () => {
+    const pagesByUrl: Record<string, { status: number; headers: Record<string, string>; body: string }> = {
+      'https://cleandata.example/robots.txt': {
+        status: 200,
+        headers: { 'content-type': 'text/plain' },
+        body: 'User-agent: *\nAllow: /\nSitemap: https://cleandata.example/sitemap.xml',
+      },
+      'https://cleandata.example/sitemap.xml': {
+        status: 200,
+        headers: { 'content-type': 'application/xml' },
+        body: `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://cleandata.example/</loc></url>
+  <url><loc>https://cleandata.example/features</loc></url>
+</urlset>`,
+      },
+      'https://cleandata.example/': {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+        body: `<!doctype html>
+<html lang="en">
+  <head>
+    <title>CleanData Studio — Production Data Hygiene Platform</title>
+    <meta name="description" content="Clean and validate production datasets with automated schema profiling." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://cleandata.example/" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"CleanData Studio"}</script>
+  </head>
+  <body>
+    <h1>CleanData Studio</h1>
+    <a href="/features">Features</a>
+  </body>
+</html>`,
+      },
+      'https://cleandata.example/features': {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+        body: `<!doctype html>
+<html lang="en">
+  <head>
+    <title>CleanData Features — Schema Profiling &amp; Deduplication</title>
+    <meta name="description" content="Explore deterministic data cleaning pipelines and validation rules." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://cleandata.example/features" />
+  </head>
+  <body>
+    <h1>Features</h1>
+    <a href="/">Home</a>
+  </body>
+</html>`,
+      },
+    };
+
+    const crawl = await executeWebsiteCrawl({
+      domain: 'cleandata.example',
+      config: { maxPages: 10, maxDepth: 2, concurrency: 2, checkExternalLinks: false },
+      lookupFn: async () => [
+        { address: '64.29.17.195', family: 4 },
+        { address: '2606:2800:220:1:248:1893:25c8:1946', family: 6 },
+      ],
+      mockTransport: async ({ url }) =>
+        pagesByUrl[url] ?? {
+          status: 404,
+          headers: { 'content-type': 'text/html' },
+          body: 'Not found',
+        },
+    });
+
+    expect(crawl.pagesCrawled).toBe(2);
+    expect(crawl.errorsCount).toBe(0);
+    expect(crawl.pages.every((p) => p.httpStatus === 200 && p.isIndexable)).toBe(true);
+
+    const analysis = analyzeCrawlResult(crawl);
+    expect(analysis.indexableCount).toBe(2);
+    expect(analysis.criticalCount).toBe(0);
+    expect(analysis.highCount).toBe(0);
+    expect(analysis.technicalScore).toBe(100);
+  });
+
+  it('produces accurate Crawler diagnostic findings for HTTP 0 DNS/SSRF/timeout errors instead of misleading 404 advice', async () => {
+    const dnsFailureCrawl = await executeWebsiteCrawl({
+      domain: 'unreachable.invalid',
+      config: { maxPages: 5, maxDepth: 1, concurrency: 1, checkExternalLinks: false },
+      lookupFn: async () => {
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND unreachable.invalid'), { code: 'ENOTFOUND' });
+      },
+    });
+
+    expect(dnsFailureCrawl.pagesCrawled).toBe(1);
+    expect(dnsFailureCrawl.pages[0]?.httpStatus).toBe(0);
+    expect(dnsFailureCrawl.pages[0]?.fetchFailureKind).toBe('dns_failed');
+
+    const dnsAnalysis = analyzeCrawlResult(dnsFailureCrawl);
+    expect(dnsAnalysis.findings.some((f) => f.ruleId === 'http_4xx_5xx')).toBe(false);
+    expect(dnsAnalysis.findings.some((f) => f.title === 'Page fetch failed')).toBe(false);
+
+    const dnsFinding = dnsAnalysis.findings.find((f) => f.ruleId === 'crawl_dns_failed');
+    expect(dnsFinding).toBeDefined();
+    expect(dnsFinding?.engine).toBe('Crawler');
+    expect(dnsFinding?.recommendedFix).not.toContain('Restore the missing page');
+    expect(dnsAnalysis.findings.some((f) => f.ruleId === 'robots_txt_fetch_failed')).toBe(true);
+    expect(dnsAnalysis.findings.some((f) => f.ruleId === 'sitemap_fetch_failed')).toBe(true);
+
+    const ssrfFailureCrawl = await executeWebsiteCrawl({
+      domain: 'rebind-target.example',
+      config: { maxPages: 5, maxDepth: 1, concurrency: 1, checkExternalLinks: false },
+      lookupFn: async () => [{ address: '127.0.0.1', family: 4 }],
+    });
+    const ssrfAnalysis = analyzeCrawlResult(ssrfFailureCrawl);
+    expect(ssrfAnalysis.findings.some((f) => f.ruleId === 'crawl_ssrf_blocked')).toBe(true);
+    expect(ssrfAnalysis.findings.some((f) => f.ruleId === 'http_4xx_5xx')).toBe(false);
+  });
 });

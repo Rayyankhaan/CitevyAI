@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   const { data: jobs, error } = await supabase
     .from('crawl_jobs')
     .select(
-      'id, website_id, status, pages_discovered, pages_crawled, pages_queued, errors_count, technical_score, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
+      'id, website_id, status, pages_discovered, pages_crawled, pages_failed, pages_queued, errors_count, duration_ms, status_distribution_json, category_scores_json, previous_score, technical_score, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
     )
     .eq('website_id', parsed.data.websiteId)
     .order('created_at', { ascending: false })
@@ -117,6 +117,36 @@ export async function POST(request: NextRequest) {
     checkExternalLinks: parsed.data.checkExternalLinks,
   };
 
+  // Enforce DB-backed single active crawl per website (and recover stale jobs > 15m)
+  const { data: activeJobs } = await supabase
+    .from('crawl_jobs')
+    .select('id, status, started_at, created_at')
+    .eq('website_id', website.id)
+    .in('status', ['queued', 'running']);
+
+  const staleCutoffMs = Date.now() - 15 * 60_000;
+  for (const activeJob of activeJobs ?? []) {
+    const ts = Date.parse(String(activeJob.started_at ?? activeJob.created_at));
+    if (Number.isFinite(ts) && ts < staleCutoffMs) {
+      await supabase
+        .from('crawl_jobs')
+        .update({
+          status: 'failed',
+          completed_at: new Date().toISOString(),
+          error_message: 'Previous crawl job timed out after 15 minutes.',
+        })
+        .eq('id', activeJob.id);
+    } else {
+      return NextResponse.json(
+        {
+          error: 'A live crawl is already queued or running for this website.',
+          activeJobId: activeJob.id,
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const { data: crawlJob, error: jobInsertErr } = await supabase
     .from('crawl_jobs')
     .insert({
@@ -131,6 +161,13 @@ export async function POST(request: NextRequest) {
     })
     .select('id, status, config_json, created_at')
     .single();
+
+  if (jobInsertErr?.code === '23505') {
+    return NextResponse.json(
+      { error: 'A live crawl is already active for this website.' },
+      { status: 409 }
+    );
+  }
 
   if (jobInsertErr || !crawlJob) {
     serverLog('error', 'crawl.create_job_failed', {
@@ -193,4 +230,86 @@ export async function POST(request: NextRequest) {
     },
     { status: 202 }
   );
+}
+
+export async function PATCH(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
+
+  const parsed = z
+    .object({
+      jobId: z.string().uuid('Valid jobId is required.'),
+      action: z.literal('cancel'),
+    })
+    .safeParse(body);
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? 'Invalid cancel crawl payload.' },
+      { status: 400 }
+    );
+  }
+
+  const { createSupabaseServerClient } = await import('@/src/lib/supabase/server');
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
+  }
+
+  const { data: job } = await supabase
+    .from('crawl_jobs')
+    .select('id, website_id, status')
+    .eq('id', parsed.data.jobId)
+    .maybeSingle();
+
+  if (!job) {
+    return NextResponse.json({ error: 'Crawl job not found.' }, { status: 404 });
+  }
+
+  const access = await requireWebsiteAccess({
+    websiteId: String(job.website_id),
+    allowedRoles: ['owner', 'admin', 'manager', 'editor'],
+  });
+  if (!access.ok) return access.response;
+
+  if (job.status !== 'queued' && job.status !== 'running') {
+    return NextResponse.json(
+      { error: `Crawl job is already in terminal state "${job.status}".` },
+      { status: 409 }
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: updated, error } = await access.ctx.supabase
+    .from('crawl_jobs')
+    .update({
+      status: 'cancelled',
+      completed_at: nowIso,
+      error_message: 'Cancelled by user.',
+    })
+    .eq('id', job.id)
+    .select('id, status, completed_at')
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: 'Failed to cancel crawl job.' }, { status: 500 });
+  }
+
+  await access.ctx.supabase
+    .from('background_jobs')
+    .update({ status: 'cancelled', last_error: 'Cancelled by user.' })
+    .eq('payload->>crawl_job_id', String(job.id))
+    .in('status', ['queued', 'running']);
+
+  serverLog('info', 'crawl.cancelled', {
+    userId: access.ctx.user.id,
+    websiteId: access.ctx.website.id,
+    crawlJobId: job.id,
+  });
+
+  return NextResponse.json({ ok: true, job: updated }, { status: 200 });
 }

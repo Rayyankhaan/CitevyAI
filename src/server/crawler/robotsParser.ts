@@ -15,6 +15,7 @@ export interface ParsedRobotsTxt {
   found: boolean;
   robotsUrl: string;
   fetchStatus: number;
+  fetchError?: string | null;
   rawContent: string | null;
   groups: RobotsGroup[];
   sitemaps: string[];
@@ -29,6 +30,7 @@ export interface RobotsEvaluation {
   matchedGroupAgents: string[];
   matchedRule: RobotsRule | null;
   groupRules: RobotsRule[];
+  crawlDelaySeconds?: number | null;
 }
 
 function robotsPatternToRegex(pattern: string): RegExp {
@@ -45,18 +47,27 @@ export function parseRobotsTxt(params: {
   robotsUrl: string;
   fetchStatus: number;
   rawContent: string | null;
+  fetchError?: string | null;
 }): ParsedRobotsTxt {
-  const { robotsUrl, fetchStatus, rawContent } = params;
+  const { robotsUrl, fetchStatus, rawContent, fetchError } = params;
 
   if (fetchStatus < 200 || fetchStatus >= 300 || rawContent === null) {
     return {
       found: false,
       robotsUrl,
       fetchStatus,
+      fetchError: fetchError ?? null,
       rawContent,
       groups: [],
       sitemaps: [],
-      parseErrors: fetchStatus === 404 ? [] : [`robots.txt returned HTTP ${fetchStatus || 'network error'}`],
+      parseErrors:
+        fetchStatus === 404
+          ? []
+          : [
+              fetchError
+                ? `robots.txt fetch error: ${fetchError}`
+                : `robots.txt returned HTTP ${fetchStatus || 'network error'}`,
+            ],
       allRules: [],
     };
   }
@@ -236,6 +247,10 @@ export function evaluateRobotsForPath(
   const allowed = bestMatch ? bestMatch.directive === 'allow' : true;
   const hasAnyDisallow = groupRules.some((r) => r.directive === 'disallow' && r.pattern.trim().length > 0);
   const partiallyRestricted = allowed && hasAnyDisallow;
+  const delays = groups
+    .map((g) => g.crawlDelay)
+    .filter((d): d is number => typeof d === 'number' && Number.isFinite(d) && d >= 0);
+  const crawlDelaySeconds = delays.length > 0 ? Math.max(...delays) : null;
 
   return {
     allowed,
@@ -244,5 +259,6 @@ export function evaluateRobotsForPath(
     matchedGroupAgents,
     matchedRule: bestMatch,
     groupRules,
+    crawlDelaySeconds,
   };
 }

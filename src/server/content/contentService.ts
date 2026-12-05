@@ -24,6 +24,8 @@ const generatedContentZodSchema = z.object({
   bodyMarkdown: z.string().min(60).max(15000),
   suggestedHeadings: z.array(z.string().min(2).max(160)).min(1).max(12),
   internalLinkTargets: z.array(z.string().min(3).max(300)).max(8),
+  recommendedSchemaType: z.string().min(2).max(80),
+  recommendedJsonLdSnippet: z.string().max(4000).optional(),
   aeoReadinessScore: z.number().int().min(30).max(100),
   usedVerifiedFactKeys: z.array(z.string()).max(15),
 });
@@ -37,6 +39,8 @@ const generatedContentGeminiSchema: Schema = {
     bodyMarkdown: { type: Type.STRING },
     suggestedHeadings: { type: Type.ARRAY, items: { type: Type.STRING } },
     internalLinkTargets: { type: Type.ARRAY, items: { type: Type.STRING } },
+    recommendedSchemaType: { type: Type.STRING },
+    recommendedJsonLdSnippet: { type: Type.STRING },
     aeoReadinessScore: { type: Type.INTEGER },
     usedVerifiedFactKeys: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
@@ -47,6 +51,7 @@ const generatedContentGeminiSchema: Schema = {
     'bodyMarkdown',
     'suggestedHeadings',
     'internalLinkTargets',
+    'recommendedSchemaType',
     'aeoReadinessScore',
     'usedVerifiedFactKeys',
   ],
@@ -85,7 +90,7 @@ export async function generateAndSaveContentDraft(params: {
     provider: params.providerId ?? 'gemini',
   });
 
-  const [pagesRes, factsRes, aeoRes] = await Promise.all([
+  const [pagesRes, factsRes, aeoRes, keywordsRes, pageMapsRes, competitorCmpRes] = await Promise.all([
     params.supabase
       .from('crawled_pages')
       .select('url, title, meta_description, h1_texts')
@@ -104,11 +109,41 @@ export async function generateAndSaveContentDraft(params: {
       .eq('website_id', params.websiteId)
       .eq('status', 'open')
       .limit(8),
+    params.supabase
+      .from('seo_keyword_research')
+      .select('keyword, search_intent, monthly_volume, priority_score')
+      .eq('website_id', params.websiteId)
+      .order('priority_score', { ascending: false })
+      .limit(12),
+    params.supabase
+      .from('seo_page_maps')
+      .select('page_url, primary_query, supporting_queries_json')
+      .eq('website_id', params.websiteId)
+      .limit(10),
+    params.supabase
+      .from('competitor_comparisons')
+      .select('competitor_domain, extracted_topics_json, gaps_json, compared_at')
+      .eq('website_id', params.websiteId)
+      .order('compared_at', { ascending: false })
+      .limit(3),
   ]);
 
   const crawledPages = pagesRes.data ?? [];
   const verifiedFacts = factsRes.data ?? [];
   const aeoQuestions = aeoRes.data ?? [];
+  const keywordStrategy = keywordsRes.data ?? [];
+  const mappedPages = pageMapsRes.data ?? [];
+  const competitorComparisons = (competitorCmpRes.data ?? []).map((c) => ({
+    competitorDomain: c.competitor_domain,
+    topics: Array.isArray(c.extracted_topics_json) ? c.extracted_topics_json.slice(0, 6) : [],
+    gaps: Array.isArray(c.gaps_json)
+      ? c.gaps_json.slice(0, 4).map((g: Record<string, unknown>) => ({
+          title: g.title,
+          category: g.category,
+          suggestedTopic: g.suggestedTopic,
+        }))
+      : [],
+  }));
 
   const groundingContext = {
     business: {
@@ -124,18 +159,23 @@ export async function generateAndSaveContentDraft(params: {
     availableInternalUrls: crawledPages.map((p) => ({
       url: p.url,
       title: p.title,
+      h1: Array.isArray(p.h1_texts) ? p.h1_texts[0] ?? null : null,
     })),
     openAeoQuestions: aeoQuestions,
+    keywordStrategy,
+    mappedPages,
+    competitorContentGaps: competitorComparisons,
   };
 
   const provider = getAiProvider(params.providerId ?? 'gemini');
   const structured = await provider.generateStructured({
     systemInstruction: [
       'You are a senior SEO, AEO, and GEO content strategist for Citevy AI.',
-      'Generate clear, accurate, structured marketing/editorial content grounded ONLY in the supplied verifiedKnowledgeFacts and availableInternalUrls.',
+      'Generate clear, accurate, structured marketing/editorial content grounded ONLY in the supplied verifiedKnowledgeFacts, availableInternalUrls, keywordStrategy, and competitorContentGaps.',
       'CRITICAL: Never fabricate pricing, statistics, certifications, testimonials, or internal URLs that are not in verifiedKnowledgeFacts or availableInternalUrls.',
       'If a factual detail is missing from verifiedKnowledgeFacts, write cleanly around verified facts or insert a clear [VERIFY: detail] bracket placeholder rather than guessing.',
       'Format bodyMarkdown cleanly with markdown headings, concise answer-first paragraphs, and internal link suggestions only from availableInternalUrls.',
+      'Also specify recommendedSchemaType (e.g., FAQPage, Article, Product, LocalBusiness, HowTo) and a clean recommendedJsonLdSnippet using verified facts or clear [VERIFY: ...] placeholders.',
     ].join(' '),
     prompt: [
       `Content Format: ${params.format}`,
@@ -162,6 +202,8 @@ export async function generateAndSaveContentDraft(params: {
     suggestedHeadings: data.suggestedHeadings,
     internalLinkTargets: data.internalLinkTargets,
     usedVerifiedFactKeys: data.usedVerifiedFactKeys,
+    recommendedSchemaType: data.recommendedSchemaType,
+    recommendedJsonLdSnippet: data.recommendedJsonLdSnippet ?? '',
   };
 
   const { data: draft, error: draftErr } = await params.supabase

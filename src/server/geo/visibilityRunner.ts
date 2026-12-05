@@ -268,7 +268,6 @@ export async function executeVisibilitySamplingRun(
 
       await recordAiUsageAndQuota({
         supabase: params.supabase,
-        organization_id: params.organizationId,
         organizationId: params.organizationId,
         websiteId: params.websiteId,
         feature: 'visibility_sampling',
@@ -281,7 +280,7 @@ export async function executeVisibilitySamplingRun(
         latencyMs: 0,
         status: errCode === 'TIMEOUT' ? 'timeout' : errCode === 'RATE_LIMITED' ? 'rate_limited' : 'error',
         errorCode: errCode,
-      } as Parameters<typeof recordAiUsageAndQuota>[0]);
+      });
 
       serverLog('warn', 'visibility.prompt_failed', {
         runId: params.runId,

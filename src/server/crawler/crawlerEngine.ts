@@ -3,7 +3,7 @@ import { auditAiCrawlers, AiCrawlerAuditItem } from './aiCrawlerAuditor';
 import { ExtractedHtmlData, extractHtmlSignals } from './htmlExtractor';
 import { evaluateRobotsForPath, ParsedRobotsTxt, parseRobotsTxt } from './robotsParser';
 import { AnalyzedSitemap, fetchAndAnalyzeSitemaps } from './sitemapAnalyzer';
-import { LookupFn, RedirectHop, secureFetch, SecureFetchOptions } from './ssrfGuard';
+import { LookupFn, RedirectHop, secureFetch, SecureFetchFailureKind, SecureFetchOptions } from './ssrfGuard';
 import { detectCrawlerTrap, isLikelyNonHtmlAsset, isSameCrawlTargetHost, normalizeUrl } from './urlNormalizer';
 
 export interface CrawlConfig {
@@ -14,6 +14,7 @@ export interface CrawlConfig {
   userAgent: string;
   respectRobotsTxt: boolean;
   checkExternalLinks: boolean;
+  maxRetries?: number;
 }
 
 export interface BrokenLinkSample {
@@ -61,6 +62,7 @@ export interface CrawledPageRecord {
   stylesheetCount: number;
   wordCount: number;
   errorMessage: string | null;
+  fetchFailureKind?: SecureFetchFailureKind | null;
   extractedLinks: ExtractedHtmlData['links'];
 }
 
@@ -69,8 +71,11 @@ export interface CrawlExecutionResult {
   startUrl: string;
   startedAt: string;
   completedAt: string;
+  durationMs: number;
+  cancelled: boolean;
   pagesDiscovered: number;
   pagesCrawled: number;
+  pagesFailed: number;
   errorsCount: number;
   robots: ParsedRobotsTxt;
   sitemaps: AnalyzedSitemap[];
@@ -101,6 +106,7 @@ export const DEFAULT_CRAWL_CONFIG: CrawlConfig = {
   userAgent: BRAND.crawlerUserAgent,
   respectRobotsTxt: true,
   checkExternalLinks: true,
+  maxRetries: 1,
 };
 
 function computeIndexability(params: {
@@ -118,14 +124,25 @@ function computeIndexability(params: {
   return true;
 }
 
+function isRetryableFetchOutcome(res: Awaited<ReturnType<typeof secureFetch>>): boolean {
+  if (res.failureKind === 'timeout' || res.failureKind === 'network_error') return true;
+  if (res.ok && (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)) {
+    return true;
+  }
+  return false;
+}
+
 export async function executeWebsiteCrawl(params: {
   domain: string;
   config?: Partial<CrawlConfig>;
   onProgress?: (snapshot: CrawlProgressSnapshot) => Promise<void> | void;
+  shouldCancel?: () => Promise<boolean> | boolean;
+  delayFn?: (ms: number) => Promise<void>;
   lookupFn?: LookupFn;
   mockTransport?: SecureFetchOptions['mockTransport'];
 }): Promise<CrawlExecutionResult> {
   const startedAt = new Date().toISOString();
+  const startMs = Date.now();
   const config: CrawlConfig = {
     maxPages: Math.min(Math.max(params.config?.maxPages ?? DEFAULT_CRAWL_CONFIG.maxPages, 1), 100),
     maxDepth: Math.min(Math.max(params.config?.maxDepth ?? DEFAULT_CRAWL_CONFIG.maxDepth, 1), 5),
@@ -134,7 +151,11 @@ export async function executeWebsiteCrawl(params: {
     userAgent: params.config?.userAgent || DEFAULT_CRAWL_CONFIG.userAgent,
     respectRobotsTxt: params.config?.respectRobotsTxt ?? true,
     checkExternalLinks: params.config?.checkExternalLinks ?? true,
+    maxRetries: Math.min(Math.max(params.config?.maxRetries ?? 1, 0), 2),
   };
+  const sleep =
+    params.delayFn ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   const cleanDomain = params.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   const startUrl = normalizeUrl(`https://${cleanDomain}/`)!;
@@ -155,6 +176,7 @@ export async function executeWebsiteCrawl(params: {
     robotsUrl,
     fetchStatus: robotsFetch.status,
     rawContent: robotsFetch.ok ? robotsFetch.body : null,
+    fetchError: robotsFetch.ok ? null : (robotsFetch.blockedReason ?? robotsFetch.error ?? null),
   });
 
   // 2. Audit AI Crawlers against parsed robots.txt
@@ -198,8 +220,24 @@ export async function executeWebsiteCrawl(params: {
     queue.push({ url: candidate, depth });
   };
 
-  // 5. BFS Crawl Loop with bounded concurrency
+  // 5. BFS Crawl Loop with bounded concurrency, crawl-delay pacing, transient retry, and cancellation
+  const rootRobotsEval = evaluateRobotsForPath(robots, config.userAgent, '/');
+  const effectiveCrawlDelayMs =
+    config.respectRobotsTxt && rootRobotsEval.crawlDelaySeconds
+      ? Math.min(Math.round(rootRobotsEval.crawlDelaySeconds * 1000), 2500)
+      : 0;
+  let cancelled = false;
+
   while (queue.length > 0 && pages.length < config.maxPages) {
+    if (params.shouldCancel && (await params.shouldCancel())) {
+      cancelled = true;
+      break;
+    }
+
+    if (pages.length > 0 && effectiveCrawlDelayMs > 0) {
+      await sleep(effectiveCrawlDelayMs);
+    }
+
     const remainingSlots = config.maxPages - pages.length;
     const batch = queue.splice(0, Math.min(config.concurrency, remainingSlots));
 
@@ -251,7 +289,7 @@ export async function executeWebsiteCrawl(params: {
           };
         }
 
-        const res = await secureFetch(item.url, {
+        const fetchOpts: SecureFetchOptions = {
           method: 'GET',
           userAgent: config.userAgent,
           timeoutMs: config.timeoutMs,
@@ -259,7 +297,16 @@ export async function executeWebsiteCrawl(params: {
           allowedContentTypes: ['text/html', 'application/xhtml+xml'],
           lookupFn: params.lookupFn,
           mockTransport: params.mockTransport,
-        });
+        };
+
+        let res = await secureFetch(item.url, fetchOpts);
+        const maxAttempts = 1 + (config.maxRetries ?? 1);
+        let attempt = 1;
+        while (attempt < maxAttempts && isRetryableFetchOutcome(res)) {
+          attempt += 1;
+          await sleep(150 * (attempt - 1));
+          res = await secureFetch(item.url, fetchOpts);
+        }
 
         internalLinkStatuses.set(item.url, res.status);
         if (res.finalUrl) {
@@ -306,7 +353,8 @@ export async function executeWebsiteCrawl(params: {
             scriptCount: 0,
             stylesheetCount: 0,
             wordCount: 0,
-            errorMessage: res.error ?? `Fetch failed (HTTP ${res.status})`,
+            errorMessage: res.blockedReason ?? res.error ?? `Fetch failed (HTTP ${res.status})`,
+            fetchFailureKind: res.failureKind ?? null,
             extractedLinks: [],
           };
         }
@@ -469,13 +517,22 @@ export async function executeWebsiteCrawl(params: {
     page.brokenLinks = broken;
   }
 
+  const completedAt = new Date().toISOString();
+  const durationMs = Math.max(0, Date.now() - startMs);
+  const pagesFailed = pages.filter(
+    (p) => !p.blockedByRobots && (p.httpStatus === 0 || p.httpStatus >= 400)
+  ).length;
+
   return {
     domain: cleanDomain,
     startUrl,
     startedAt,
-    completedAt: new Date().toISOString(),
+    completedAt,
+    durationMs,
+    cancelled,
     pagesDiscovered: queuedOrVisited.size,
     pagesCrawled: pages.length,
+    pagesFailed,
     errorsCount,
     robots,
     sitemaps: sitemapCollection.sitemaps,

@@ -91,13 +91,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [selectedSiteId, setSelectedSiteId] = useState<string>(defaultSite?.id ?? '');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [actions, setActions] = useState<AutoPilotAction[]>(INITIAL_AUTOPILOT_ACTIONS);
-  const [selectedActionId, setSelectedActionId] = useState<string>(INITIAL_AUTOPILOT_ACTIONS[0].id);
-  const [aiPrompts, setAiPrompts] = useState<AiPromptRow[]>(INITIAL_AI_PROMPTS);
-  const [aioOpportunities, setAioOpportunities] = useState<AioOpportunity[]>(INITIAL_AIO_OPPORTUNITIES);
-  const [crawlers, setCrawlers] = useState<CrawlerPolicy[]>(INITIAL_CRAWLERS);
+  const [actions, setActions] = useState<AutoPilotAction[]>(
+    isReadOnlySample ? INITIAL_AUTOPILOT_ACTIONS : []
+  );
+  const [selectedActionId, setSelectedActionId] = useState<string>(
+    isReadOnlySample ? INITIAL_AUTOPILOT_ACTIONS[0].id : ''
+  );
+  const [aiPrompts, setAiPrompts] = useState<AiPromptRow[]>(
+    isReadOnlySample ? INITIAL_AI_PROMPTS : []
+  );
+  const [aioOpportunities, setAioOpportunities] = useState<AioOpportunity[]>(
+    isReadOnlySample ? INITIAL_AIO_OPPORTUNITIES : []
+  );
+  const [crawlers, setCrawlers] = useState<CrawlerPolicy[]>(
+    isReadOnlySample ? INITIAL_CRAWLERS : []
+  );
   const [crawlerAuditRefreshKey, setCrawlerAuditRefreshKey] = useState(0);
-  const [integrations] = useState<IntegrationItem[]>(INITIAL_INTEGRATIONS);
+  const [integrations] = useState<IntegrationItem[]>(
+    isReadOnlySample ? INITIAL_INTEGRATIONS : []
+  );
   const [studioTopic, setStudioTopic] = useState<string | undefined>(undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -206,44 +218,42 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
   const handleAddAutoPilotAction = async (newAction: AutoPilotAction, navigate = true) => {
     if (guardSampleMutation()) return;
-    if (selectedSite?.id) {
-      try {
-        const res = await fetch('/api/autopilot/actions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            websiteId: selectedSite.id,
-            actionType: 'seo_metadata',
-            title: newAction.title,
-            inspectorTitle: newAction.inspectorTitle,
-            description: newAction.description,
-            category: newAction.category,
-            impact: newAction.impact,
-            confidence: newAction.confidence ?? 82,
-            targetUrl: `https://${selectedSite.domain}/`,
-            adapterProvider: 'manual_preview',
-            evidence: newAction.evidence.length > 0 ? newAction.evidence : [newAction.description],
-            previousSnapshot: { summary: newAction.target },
-            proposedPayload: { diff: newAction.diff, target: newAction.target },
-            diffLines: newAction.diff,
-            initialState: 'AWAITING_APPROVAL',
-          }),
-        });
-        if (res.ok) {
-          if (navigate) setActiveSection('autopilot');
-          showToast(`Staged ${newAction.title} in AutoPilot Approval Center.`);
-          return;
-        }
-      } catch {
-        // Fallback to local state notification if network unavailable
+    if (!selectedSite?.id) {
+      showToast('Select a website before staging an AutoPilot change.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/autopilot/actions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          websiteId: selectedSite.id,
+          actionType: 'seo_metadata',
+          title: newAction.title,
+          inspectorTitle: newAction.inspectorTitle,
+          description: newAction.description,
+          category: newAction.category,
+          impact: newAction.impact,
+          confidence: newAction.confidence ?? 82,
+          targetUrl: `https://${selectedSite.domain}/`,
+          adapterProvider: 'manual_preview',
+          evidence: newAction.evidence.length > 0 ? newAction.evidence : [newAction.description],
+          previousSnapshot: { summary: newAction.target },
+          proposedPayload: { diff: newAction.diff, target: newAction.target },
+          diffLines: newAction.diff,
+          initialState: 'AWAITING_APPROVAL',
+        }),
+      });
+      if (res.ok) {
+        if (navigate) setActiveSection('autopilot');
+        showToast(`Staged ${newAction.title} in AutoPilot Approval Center.`);
+        return;
       }
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      showToast(errData.error ?? 'Failed staging action in AutoPilot.');
+    } catch {
+      showToast('Network error while staging AutoPilot change.');
     }
-    setActions((prev) => [newAction, ...prev]);
-    setSelectedActionId(newAction.id);
-    if (navigate) {
-      setActiveSection('autopilot');
-    }
-    showToast(`Added ${newAction.code} to AutoPilot queue.`);
   };
 
   const handleToggleCrawler = (bot: string) => {
@@ -269,11 +279,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       perplexity: 'Not Cited',
       claude: 'Not Cited',
       sentiment: 'Absent',
-      topCompetitor: selectedSite?.competitors[1]?.domain ?? 'Pending scan',
-      excerpt: `Prompt queued for ${selectedSite?.domain ?? 'website'}. Real AI citation runs activate in Phase 3.`,
+      topCompetitor: selectedSite?.competitors[1]?.domain ?? 'Not measured',
+      excerpt: `Prompt added for ${selectedSite?.domain ?? 'website'}.`,
     };
     setAiPrompts((prev) => [newRow, ...prev]);
-    showToast('Added prompt to monitoring list.');
   };
 
   const handleAddCompetitor = (domain: string) => {
@@ -455,6 +464,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
             <OverviewView
               site={selectedSite}
               userName={workspace.user.name}
+              isReadOnlySample={isReadOnlySample}
               awaitingApprovalCount={awaitingApprovalCount}
               searchQuery={searchQuery}
               onNavigate={handleNavigate}
@@ -512,12 +522,14 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               onAddPrompt={handleAddPrompt}
               onOpenContentStudio={openContentStudioWithTopic}
               onVisibilityUpdated={(mentionRate, completedPrompts) => {
+                const nowIso = new Date().toISOString();
                 setWebsites((prev) =>
                   prev.map((w) =>
                     w.id === selectedSiteId
                       ? {
                           ...w,
                           isLiveConnected: true,
+                          lastAiRunAt: nowIso,
                           kpis: {
                             ...w.kpis,
                             aiMentionRate: {
@@ -526,6 +538,18 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                               subtitle: 'Sampled via Gemini (GEO Engine)',
                             },
                           },
+                          platforms: w.platforms.map((p) =>
+                            p.name.toLowerCase().includes('gemini')
+                              ? {
+                                  ...p,
+                                  name: 'Gemini (Measured)',
+                                  percent: mentionRate,
+                                  measured: true,
+                                  statusLabel: 'Measured',
+                                  lastRunAt: nowIso,
+                                }
+                              : p
+                          ),
                         }
                       : w
                   )
@@ -570,8 +594,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           {activeSection === 'competitors' && (
             <CompetitorsView
               site={selectedSite}
+              isReadOnlySample={isReadOnlySample}
               onAddCompetitor={handleAddCompetitor}
+              onCompetitorsUpdated={(updatedRivals) => {
+                setWebsites((prev) =>
+                  prev.map((w) =>
+                    w.id === selectedSiteId
+                      ? {
+                          ...w,
+                          competitors: [
+                            ...w.competitors.filter((c) => c.isSelf),
+                            ...updatedRivals.filter((c) => !c.isSelf),
+                          ],
+                        }
+                      : w
+                  )
+                );
+              }}
               onOpenContentStudio={openContentStudioWithTopic}
+              onNotify={showToast}
             />
           )}
 

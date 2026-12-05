@@ -21,7 +21,7 @@ export async function GET(
   const { data: job, error } = await supabase
     .from('crawl_jobs')
     .select(
-      'id, organization_id, website_id, status, config_json, pages_discovered, pages_crawled, pages_queued, errors_count, technical_score, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
+      'id, organization_id, website_id, status, config_json, pages_discovered, pages_crawled, pages_failed, pages_queued, errors_count, duration_ms, status_distribution_json, category_scores_json, previous_score, technical_score, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
     )
     .eq('id', valid.data)
     .maybeSingle();

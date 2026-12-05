@@ -18,6 +18,17 @@ export interface RedirectHop {
   status: number;
 }
 
+export type SecureFetchFailureKind =
+  | 'ssrf_blocked'
+  | 'dns_failed'
+  | 'invalid_dns_record'
+  | 'invalid_url'
+  | 'network_error'
+  | 'timeout'
+  | 'redirect_error'
+  | 'payload_limit'
+  | 'unsupported_content_type';
+
 export interface SecureFetchOptions {
   method?: 'GET' | 'HEAD';
   userAgent?: string;
@@ -54,6 +65,7 @@ export interface SecureFetchResult {
   redirectChain: RedirectHop[];
   error?: string;
   blockedReason?: string;
+  failureKind?: SecureFetchFailureKind;
 }
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -70,6 +82,7 @@ const BLOCKED_HOSTNAMES = new Set([
 const ALLOWED_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function parseIpv4ToInt(ip: string): number | null {
+  if (typeof ip !== 'string' || !ip) return null;
   const parts = ip.split('.');
   if (parts.length !== 4) return null;
   let result = 0;
@@ -90,6 +103,7 @@ function inIpv4Cidr(ipInt: number, baseIp: string, prefixLen: number): boolean {
 }
 
 export function isBlockedIpv4(ip: string): boolean {
+  if (typeof ip !== 'string') return true;
   const ipInt = parseIpv4ToInt(ip);
   if (ipInt === null) return true;
 
@@ -115,6 +129,7 @@ export function isBlockedIpv4(ip: string): boolean {
 }
 
 function expandIpv6ToHextets(rawIp: string): number[] | null {
+  if (typeof rawIp !== 'string') return null;
   const ip = rawIp.toLowerCase().split('%')[0];
   if (!ip) return null;
 
@@ -152,6 +167,7 @@ function expandIpv6ToHextets(rawIp: string): number[] | null {
 }
 
 export function isBlockedIpv6(ip: string): boolean {
+  if (typeof ip !== 'string') return true;
   const hextets = expandIpv6ToHextets(ip);
   if (!hextets) return true;
 
@@ -224,7 +240,9 @@ export function isBlockedIpv6(ip: string): boolean {
 }
 
 export function isBlockedIp(ip: string): boolean {
+  if (typeof ip !== 'string') return true;
   const clean = ip.replace(/^\[|\]$/g, '').trim();
+  if (!clean) return true;
   const kind = net.isIP(clean);
   if (kind === 4) return isBlockedIpv4(clean);
   if (kind === 6) return isBlockedIpv6(clean);
@@ -233,20 +251,28 @@ export function isBlockedIp(ip: string): boolean {
 
 export function validateUrlStructure(rawUrl: string):
   | { ok: true; url: URL }
-  | { ok: false; reason: string } {
+  | { ok: false; reason: string; failureCategory: 'invalid_url' | 'ssrf_blocked' } {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
-    return { ok: false, reason: 'Invalid URL syntax.' };
+    return { ok: false, reason: 'Invalid URL syntax.', failureCategory: 'invalid_url' };
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, reason: `Disallowed URL protocol "${parsed.protocol}". Only HTTP and HTTPS are allowed.` };
+    return {
+      ok: false,
+      reason: `Disallowed URL protocol "${parsed.protocol}". Only HTTP and HTTPS are allowed.`,
+      failureCategory: 'ssrf_blocked',
+    };
   }
 
   if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'Embedded URL credentials are not allowed.' };
+    return {
+      ok: false,
+      reason: 'Embedded URL credentials are not allowed.',
+      failureCategory: 'ssrf_blocked',
+    };
   }
 
   if (parsed.port) {
@@ -254,13 +280,17 @@ export function validateUrlStructure(rawUrl: string):
       (parsed.protocol === 'http:' && parsed.port === '80') ||
       (parsed.protocol === 'https:' && parsed.port === '443');
     if (!validPort) {
-      return { ok: false, reason: `Non-standard port ":${parsed.port}" is blocked.` };
+      return {
+        ok: false,
+        reason: `Non-standard port ":${parsed.port}" is blocked.`,
+        failureCategory: 'ssrf_blocked',
+      };
     }
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) {
-    return { ok: false, reason: 'URL hostname is missing.' };
+    return { ok: false, reason: 'URL hostname is missing.', failureCategory: 'invalid_url' };
   }
 
   if (
@@ -270,67 +300,173 @@ export function validateUrlStructure(rawUrl: string):
     host.endsWith('.localhost') ||
     host.endsWith('.arpa')
   ) {
-    return { ok: false, reason: `Hostname "${host}" is restricted.` };
+    return {
+      ok: false,
+      reason: `Hostname "${host}" is restricted.`,
+      failureCategory: 'ssrf_blocked',
+    };
   }
 
   const ipKind = net.isIP(host);
   if (ipKind !== 0 && isBlockedIp(host)) {
-    return { ok: false, reason: `Direct access to private or reserved IP "${host}" is blocked.` };
+    return {
+      ok: false,
+      reason: `Direct access to private or reserved IP "${host}" is blocked.`,
+      failureCategory: 'ssrf_blocked',
+    };
   }
 
   return { ok: true, url: parsed };
 }
 
 export async function defaultLookupFn(hostname: string): Promise<DnsLookupResult[]> {
-  const clean = hostname.replace(/^\[|\]$/g, '');
+  const clean = typeof hostname === 'string' ? hostname.replace(/^\[|\]$/g, '').trim() : '';
+  if (!clean) {
+    throw new Error('Cannot resolve empty hostname.');
+  }
+
   const ipKind = net.isIP(clean);
   if (ipKind === 4 || ipKind === 6) {
     return [{ address: clean, family: ipKind }];
   }
-  const results = await dns.promises.lookup(clean, { all: true, verbatim: true });
-  return results.map((r) => ({
-    address: r.address,
-    family: r.family === 6 ? 6 : 4,
-  }));
+
+  let results: dns.LookupAddress[];
+  try {
+    // hints: 0 avoids AI_ADDRCONFIG hiding AAAA (or A) records so all DNS targets can be SSRF-validated
+    results = await dns.promises.lookup(clean, { all: true, verbatim: true, hints: 0 });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === 'EAI_BADFLAGS' || code === 'EINVAL') {
+      results = await dns.promises.lookup(clean, { all: true, verbatim: true });
+    } else {
+      throw err;
+    }
+  }
+
+  if (!Array.isArray(results) || results.length === 0) {
+    return [];
+  }
+
+  const normalized: DnsLookupResult[] = [];
+  for (const r of results) {
+    if (!r || typeof r.address !== 'string' || !r.address.trim()) {
+      throw new Error(`DNS resolver returned an invalid or undefined IP address for "${clean}".`);
+    }
+    const addr = r.address.replace(/^\[|\]$/g, '').trim();
+    const detectedFamily = net.isIP(addr);
+    if (detectedFamily !== 4 && detectedFamily !== 6) {
+      throw new Error(`DNS resolver returned malformed IP "${addr}" for "${clean}".`);
+    }
+    normalized.push({
+      address: addr,
+      family: detectedFamily,
+    });
+  }
+
+  return normalized;
 }
 
 export async function validateAndResolveUrl(
   rawUrl: string,
   lookupFn: LookupFn = defaultLookupFn
 ): Promise<
-  | { ok: true; url: URL; pinnedAddress: DnsLookupResult }
-  | { ok: false; reason: string }
+  | {
+      ok: true;
+      url: URL;
+      pinnedAddress: DnsLookupResult;
+      validatedAddresses: DnsLookupResult[];
+    }
+  | {
+      ok: false;
+      reason: string;
+      failureCategory: 'invalid_url' | 'ssrf_blocked' | 'dns_failed' | 'invalid_dns_record';
+    }
 > {
   const structural = validateUrlStructure(rawUrl);
   if (!structural.ok) return structural;
 
-  const hostname = structural.url.hostname.replace(/^\[|\]$/g, '');
+  const hostname = structural.url.hostname.replace(/^\[|\]$/g, '').trim();
   let addresses: DnsLookupResult[];
   try {
     addresses = await lookupFn(hostname);
   } catch (err) {
+    const errMessage = err instanceof Error ? err.message : 'unknown error';
+    const isInvalidRecord =
+      errMessage.includes('invalid or undefined IP') || errMessage.includes('malformed IP');
     return {
       ok: false,
-      reason: `DNS lookup failed for "${hostname}": ${err instanceof Error ? err.message : 'unknown error'}`,
+      reason: `DNS lookup failed for "${hostname}": ${errMessage}`,
+      failureCategory: isInvalidRecord ? 'invalid_dns_record' : 'dns_failed',
     };
   }
 
-  if (!addresses || addresses.length === 0) {
-    return { ok: false, reason: `DNS returned no addresses for "${hostname}".` };
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    return {
+      ok: false,
+      reason: `DNS returned no A or AAAA records for "${hostname}".`,
+      failureCategory: 'dns_failed',
+    };
   }
 
+  const validatedAddresses: DnsLookupResult[] = [];
+  const seen = new Set<string>();
+
   for (const addr of addresses) {
-    if (isBlockedIp(addr.address)) {
+    if (!addr || typeof addr.address !== 'string' || !addr.address.trim()) {
       return {
         ok: false,
-        reason: `SSRF guard blocked "${hostname}" resolving to private/reserved IP "${addr.address}".`,
+        reason: `DNS lookup for "${hostname}" returned an invalid or undefined IP address.`,
+        failureCategory: 'invalid_dns_record',
       };
+    }
+
+    const cleanIp = addr.address.replace(/^\[|\]$/g, '').trim();
+    const detectedFamily = net.isIP(cleanIp);
+    if (detectedFamily !== 4 && detectedFamily !== 6) {
+      return {
+        ok: false,
+        reason: `DNS lookup for "${hostname}" returned malformed IP "${cleanIp}".`,
+        failureCategory: 'invalid_dns_record',
+      };
+    }
+
+    if (isBlockedIp(cleanIp)) {
+      return {
+        ok: false,
+        reason: `SSRF guard blocked "${hostname}" resolving to private/reserved IP "${cleanIp}".`,
+        failureCategory: 'ssrf_blocked',
+      };
+    }
+
+    if (!seen.has(cleanIp)) {
+      seen.add(cleanIp);
+      validatedAddresses.push({
+        address: cleanIp,
+        family: detectedFamily,
+      });
     }
   }
 
-  // Prefer IPv4 when available for broader compatibility, otherwise first validated IPv6
-  const pinned = addresses.find((a) => a.family === 4) ?? addresses[0];
-  return { ok: true, url: structural.url, pinnedAddress: pinned };
+  if (validatedAddresses.length === 0) {
+    return {
+      ok: false,
+      reason: `DNS returned no valid public IP addresses for "${hostname}".`,
+      failureCategory: 'dns_failed',
+    };
+  }
+
+  // Prefer IPv4 first for broader compatibility while retaining all validated A and AAAA records
+  const orderedAddresses = [
+    ...validatedAddresses.filter((a) => a.family === 4),
+    ...validatedAddresses.filter((a) => a.family === 6),
+  ];
+  const pinned = orderedAddresses[0];
+  return {
+    ok: true,
+    url: structural.url,
+    pinnedAddress: pinned,
+    validatedAddresses: orderedAddresses,
+  };
 }
 
 function normalizeHeaders(raw: http.IncomingHttpHeaders): Record<string, string> {
@@ -358,19 +494,89 @@ function isAllowedContentType(contentType: string, allowedList?: string[]): bool
   });
 }
 
+export function resolvePinnedSocketLookup(
+  validatedAddresses: DnsLookupResult[],
+  hostname: string,
+  opts: number | dns.LookupOneOptions | dns.LookupAllOptions | undefined,
+  cb: (
+    err: NodeJS.ErrnoException | null,
+    address: string | dns.LookupAddress[],
+    family?: number
+  ) => void
+): void {
+  const wantsAll = typeof opts === 'object' && opts !== null && Boolean(opts.all);
+  const requestedFamily =
+    typeof opts === 'number'
+      ? opts
+      : typeof opts === 'object' && opts !== null && (opts.family === 4 || opts.family === 6)
+        ? opts.family
+        : 0;
+
+  const candidates = validatedAddresses.filter(
+    (entry) => requestedFamily === 0 || entry.family === requestedFamily
+  );
+
+  if (candidates.length === 0) {
+    const err: NodeJS.ErrnoException = Object.assign(
+      new Error(
+        `No validated public IPv${requestedFamily || ''} address available for "${hostname}".`
+      ),
+      { code: 'ENOTFOUND' }
+    );
+    if (wantsAll) {
+      cb(err, []);
+    } else {
+      cb(err, '', requestedFamily === 6 ? 6 : 4);
+    }
+    return;
+  }
+
+  for (const candidate of candidates) {
+    if (
+      !candidate ||
+      typeof candidate.address !== 'string' ||
+      !candidate.address.trim() ||
+      net.isIP(candidate.address) === 0 ||
+      isBlockedIp(candidate.address)
+    ) {
+      const err = new Error('Blocked or invalid IP detected during pinned socket lookup.');
+      if (wantsAll) {
+        cb(err, []);
+      } else {
+        cb(err, '', 4);
+      }
+      return;
+    }
+  }
+
+  if (wantsAll) {
+    cb(
+      null,
+      candidates.map((c) => ({ address: c.address, family: c.family }))
+    );
+  } else {
+    const chosen = candidates[0];
+    cb(null, chosen.address, chosen.family);
+  }
+}
+
 async function performPinnedRequest(params: {
   url: URL;
   pinnedAddress: DnsLookupResult;
+  validatedAddresses: DnsLookupResult[];
   method: 'GET' | 'HEAD';
   userAgent: string;
   acceptHeader: string;
   timeoutMs: number;
   maxBytes: number;
 }): Promise<{ status: number; headers: Record<string, string>; body: string; byteLength: number }> {
-  const { url, pinnedAddress, method, userAgent, acceptHeader, timeoutMs, maxBytes } = params;
+  const { url, pinnedAddress, validatedAddresses, method, userAgent, acceptHeader, timeoutMs, maxBytes } = params;
   const isHttps = url.protocol === 'https:';
   const transport = isHttps ? https : http;
   const port = url.port ? Number(url.port) : isHttps ? 443 : 80;
+  const cleanHost = url.hostname.replace(/^\[|\]$/g, '');
+  const isIpLiteral = net.isIP(cleanHost) !== 0;
+  const lookupPool = validatedAddresses.length > 0 ? validatedAddresses : [pinnedAddress];
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -383,7 +589,7 @@ async function performPinnedRequest(params: {
     const req = transport.request(
       {
         protocol: url.protocol,
-        hostname: url.hostname,
+        hostname: cleanHost,
         port,
         path: `${url.pathname}${url.search}`,
         method,
@@ -393,15 +599,19 @@ async function performPinnedRequest(params: {
           'Accept-Encoding': 'gzip, deflate, br',
           Host: url.host,
         },
-        lookup: (_hostname, _opts, cb) => {
-          // Re-verify pinned address right before socket connect to block DNS rebinding
-          if (isBlockedIp(pinnedAddress.address)) {
-            cb(new Error('Blocked IP detected during pinned socket lookup.'), '', 4);
-            return;
-          }
-          cb(null, pinnedAddress.address, pinnedAddress.family);
+        lookup: (hostname, opts, cb) => {
+          resolvePinnedSocketLookup(
+            lookupPool,
+            hostname,
+            opts,
+            cb as (
+              err: NodeJS.ErrnoException | null,
+              address: string | dns.LookupAddress[],
+              family?: number
+            ) => void
+          );
         },
-        ...(isHttps ? { servername: url.hostname } : {}),
+        ...(isHttps && !isIpLiteral ? { servername: cleanHost } : {}),
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -550,7 +760,10 @@ export async function secureFetch(
         responseTimeMs: Date.now() - startedAt,
         redirectChain,
         error: validated.reason,
-        blockedReason: validated.reason,
+        ...(validated.failureCategory === 'ssrf_blocked'
+          ? { blockedReason: validated.reason }
+          : {}),
+        failureKind: validated.failureCategory,
       };
     }
 
@@ -584,6 +797,7 @@ export async function secureFetch(
         : await performPinnedRequest({
             url: validated.url,
             pinnedAddress: validated.pinnedAddress,
+            validatedAddresses: validated.validatedAddresses,
             method,
             userAgent,
             acceptHeader,
@@ -606,6 +820,7 @@ export async function secureFetch(
             responseTimeMs: Date.now() - startedAt,
             redirectChain,
             error: `Redirect status ${response.status} missing Location header.`,
+            failureKind: 'redirect_error',
           };
         }
 
@@ -625,6 +840,7 @@ export async function secureFetch(
             responseTimeMs: Date.now() - startedAt,
             redirectChain,
             error: `Invalid redirect target "${location}".`,
+            failureKind: 'redirect_error',
           };
         }
 
@@ -643,6 +859,7 @@ export async function secureFetch(
             responseTimeMs: Date.now() - startedAt,
             redirectChain,
             error: `Redirect loop detected to ${nextUrl}.`,
+            failureKind: 'redirect_error',
           };
         }
 
@@ -659,6 +876,7 @@ export async function secureFetch(
             responseTimeMs: Date.now() - startedAt,
             redirectChain,
             error: `Exceeded maximum redirect limit (${maxRedirects}).`,
+            failureKind: 'redirect_error',
           };
         }
 
@@ -681,6 +899,7 @@ export async function secureFetch(
           responseTimeMs: Date.now() - startedAt,
           redirectChain,
           error: `Unsupported Content-Type "${contentType}".`,
+          failureKind: 'unsupported_content_type',
         };
       }
 
@@ -697,6 +916,13 @@ export async function secureFetch(
         redirectChain,
       };
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Network fetch error';
+      const isTimeout = message.toLowerCase().includes('timed out');
+      const isPayload =
+        message.toLowerCase().includes('exceeds limit') ||
+        message.toLowerCase().includes('byte limit');
+      const isSsrfLookupBlock = message.includes('Blocked or invalid IP detected');
+
       return {
         ok: false,
         requestedUrl: rawUrl,
@@ -708,7 +934,15 @@ export async function secureFetch(
         byteLength: 0,
         responseTimeMs: Date.now() - startedAt,
         redirectChain,
-        error: err instanceof Error ? err.message : 'Network fetch error',
+        error: message,
+        ...(isSsrfLookupBlock ? { blockedReason: message } : {}),
+        failureKind: isSsrfLookupBlock
+          ? 'ssrf_blocked'
+          : isTimeout
+            ? 'timeout'
+            : isPayload
+              ? 'payload_limit'
+              : 'network_error',
       };
     }
   }
@@ -725,5 +959,6 @@ export async function secureFetch(
     responseTimeMs: Date.now() - startedAt,
     redirectChain,
     error: 'Unexpected redirect loop termination.',
+    failureKind: 'redirect_error',
   };
 }
