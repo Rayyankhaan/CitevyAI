@@ -156,14 +156,15 @@ export async function POST(request: NextRequest) {
   });
 
   if (!check.ok) {
-    await access.ctx.supabase.from('notifications').insert({
+    const { createSupabaseAdminClient } = await import('@/src/lib/supabase/server');
+    const notifDb = createSupabaseAdminClient() ?? access.ctx.supabase;
+    await notifDb.from('notifications').insert({
       organization_id: access.ctx.organization.id,
-      website_id: parsed.data.websiteId,
       category: 'integration_failure',
       severity: 'warning',
       title: `${parsed.data.provider} integration health check failed`,
-      body: check.message,
-      action_url: '/dashboard?section=integrations',
+      subtitle: check.message,
+      target_section: '/dashboard?section=integrations',
     });
   }
 

@@ -151,7 +151,7 @@ export async function loadNotificationsAndPreferences(params: {
   const [{ data: notifRows }, { data: prefRow }] = await Promise.all([
     params.supabase
       .from('notifications')
-      .select('id, organization_id, website_id, category, severity, title, body, action_url, is_read, email_status, created_at')
+      .select('id, organization_id, category, severity, title, subtitle, target_section, read_at, email_status, created_at')
       .eq('organization_id', params.organizationId)
       .order('created_at', { ascending: false })
       .limit(50),
@@ -169,8 +169,31 @@ export async function loadNotificationsAndPreferences(params: {
     if (typeof rawCats[cat] === 'boolean') mergedCats[cat] = rawCats[cat];
   }
 
+  const notifications: NotificationRecord[] = (notifRows ?? []).map((row) => {
+    const rawSeverity = String(row.severity ?? 'info');
+    const severity: NotificationRecord['severity'] =
+      rawSeverity === 'error' || rawSeverity === 'critical'
+        ? 'critical'
+        : rawSeverity === 'warning'
+        ? 'warning'
+        : 'info';
+    return {
+      id: String(row.id),
+      organization_id: String(row.organization_id),
+      website_id: null,
+      category: String(row.category ?? 'seo_alert') as NotificationRecord['category'],
+      severity,
+      title: String(row.title ?? ''),
+      body: String(row.subtitle ?? ''),
+      action_url: row.target_section ? String(row.target_section) : null,
+      is_read: Boolean(row.read_at),
+      email_status: row.email_status ? String(row.email_status) : null,
+      created_at: String(row.created_at ?? ''),
+    };
+  });
+
   return {
-    notifications: (notifRows ?? []) as NotificationRecord[],
+    notifications,
     preferences: {
       in_app_enabled: prefRow?.in_app_enabled ?? true,
       email_enabled: prefRow?.email_enabled ?? false,

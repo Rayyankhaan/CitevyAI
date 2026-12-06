@@ -56,20 +56,26 @@ export async function PATCH(request: NextRequest) {
   if (!access.ok) return access.response;
 
   if (parsed.data.markAll) {
-    await access.ctx.supabase
+    const { error } = await access.ctx.supabase
       .from('notifications')
-      .update({ is_read: true })
+      .update({ read_at: new Date().toISOString() })
       .eq('organization_id', parsed.data.organizationId)
-      .eq('is_read', false);
+      .is('read_at', null);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
     return NextResponse.json({ ok: true }, { status: 200 });
   }
 
   if (parsed.data.notificationId) {
-    await access.ctx.supabase
+    const { error } = await access.ctx.supabase
       .from('notifications')
-      .update({ is_read: true })
+      .update({ read_at: new Date().toISOString() })
       .eq('id', parsed.data.notificationId)
       .eq('organization_id', parsed.data.organizationId);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ ok: true }, { status: 200 });

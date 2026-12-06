@@ -21,6 +21,7 @@ const WORKSPACE_NAV: { id: NavSectionId; label: string; icon: FigmaIconName }[] 
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'seo-engine', label: 'SEO Engine', icon: 'chart' },
   { id: 'seo-strategy', label: 'SEO Strategy', icon: 'search' },
+  { id: 'search-intelligence', label: 'Search Intelligence', icon: 'target' },
   { id: 'landing-intelligence', label: 'Landing Intelligence', icon: 'spark' },
   { id: 'aeo-engine', label: 'AEO Engine', icon: 'target' },
   { id: 'geo-engine', label: 'GEO Engine', icon: 'globe' },

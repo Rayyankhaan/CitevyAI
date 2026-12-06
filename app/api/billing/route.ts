@@ -142,8 +142,8 @@ export async function POST(request: NextRequest) {
       category: 'billing_event',
       severity: 'warning',
       title: 'Subscription cancellation scheduled',
-      body: 'Your subscription is set to cancel at the end of the current billing period. Your data remains intact.',
-      action_url: '/dashboard?section=billing',
+      subtitle: 'Your subscription is set to cancel at the end of the current billing period. Your data remains intact.',
+      target_section: '/dashboard?section=billing',
     });
 
     return NextResponse.json({ ok: true, cancelAtPeriodEnd: true }, { status: 200 });

@@ -15,6 +15,7 @@ export const COMMAND_ITEMS: CommandItem[] = [
   { id: 'overview', label: 'Overview', group: 'Workspace', icon: 'grid' },
   { id: 'seo-engine', label: 'SEO Engine', group: 'Engines', icon: 'chart' },
   { id: 'seo-strategy', label: 'SEO Strategy Planner', group: 'Engines', icon: 'search' },
+  { id: 'search-intelligence', label: 'Search Intelligence & Rank Tracking', group: 'Engines', icon: 'target' },
   { id: 'landing-intelligence', label: 'Landing Page Intelligence', group: 'Engines', icon: 'spark' },
   { id: 'aeo-engine', label: 'AEO Engine', group: 'Engines', icon: 'target' },
   { id: 'geo-engine', label: 'GEO Engine', group: 'Engines', icon: 'globe' },

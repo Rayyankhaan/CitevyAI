@@ -325,8 +325,8 @@ export const SeoStrategyPlannerView: React.FC<SeoStrategyPlannerViewProps> = ({
       setCannibalizationAlerts(stratJson.cannibalizationAlerts ?? []);
       setInternalLinks(stratJson.internalLinkRecommendations ?? []);
       setGscConnected(Boolean(stratJson.gscConnected || chkJson.gscConnected));
-      if (loadedPages.length > 0 && !selectedPage) {
-        setSelectedPage(loadedPages[0]);
+      if (loadedPages.length > 0) {
+        setSelectedPage((prev) => prev ?? loadedPages[0]);
       }
 
       if (chkRes.ok) {
@@ -337,7 +337,7 @@ export const SeoStrategyPlannerView: React.FC<SeoStrategyPlannerViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [isReadOnlySample, site.id, selectedPage]);
+  }, [isReadOnlySample, site.id]);
 
   useEffect(() => {
     if (isReadOnlySample) {

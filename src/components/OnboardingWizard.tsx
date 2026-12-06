@@ -153,7 +153,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     {
       icon: 'spark' as FigmaIconName,
       title: 'Building your growth baseline',
-      desc: `Saving ${domain || 'your website'} in Sample Data mode until live crawling activates in Phase 2.`,
+      desc: `Saving ${domain || 'your website'} in PostgreSQL for live SEO, crawler, and AI visibility diagnostics.`,
     },
   ][step - 1];
 

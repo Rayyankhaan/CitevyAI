@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { generateContentArtifact } from '../../services/aiService';
 import {
   AutoPilotAction,
@@ -37,6 +37,7 @@ interface ContentStudioViewProps {
   site: WebsiteProfile;
   isReadOnlySample: boolean;
   initialTopic?: string;
+  initialDraftId?: string;
   onSendToAutoPilot: (action: AutoPilotAction) => void;
   onNotify: (msg: string) => void;
 }
@@ -45,13 +46,18 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
   site,
   isReadOnlySample,
   initialTopic,
+  initialDraftId,
   onSendToAutoPilot,
   onNotify,
 }) => {
   const [studioTab, setStudioTab] = useState<'studio' | 'knowledge'>('studio');
 
   // Content generation & editing state
-  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(initialDraftId ?? null);
+  const activeDraftIdRef = useRef<string | null>(activeDraftId);
+  useEffect(() => {
+    activeDraftIdRef.current = activeDraftId;
+  }, [activeDraftId]);
   const [title, setTitle] = useState(
     initialTopic || (isReadOnlySample ? 'Clear Aligners Cost & Timeline' : '')
   );
@@ -127,19 +133,31 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
       const kgJson = await kgRes.json();
 
       if (draftsRes.ok && Array.isArray(draftsJson.drafts)) {
-        const mapped = draftsJson.drafts.map((d: Record<string, unknown>) => mapDbDraftToItem(d));
+        const mapped: ContentDraftItem[] = draftsJson.drafts.map((d: Record<string, unknown>) =>
+          mapDbDraftToItem(d)
+        );
         setSavedDrafts(mapped);
-        if (mapped.length > 0 && !activeDraftId) {
-          const first = mapped[0];
-          setActiveDraftId(first.id);
-          setTitle(first.title || first.topic);
-          setTopic(first.topic);
-          setFormat(first.format);
-          setTargetUrl(first.targetUrl);
-          setDraftBody(first.body);
-          setScore(first.score);
-          setDraftStatus(first.status ?? 'draft');
-          setDraftMetadata(first.metadata);
+        const preferred = initialDraftId ? mapped.find((d) => d.id === initialDraftId) : undefined;
+        const targetDraft = preferred ?? (mapped.length > 0 && !activeDraftIdRef.current ? mapped[0] : undefined);
+        if (targetDraft) {
+          setActiveDraftId(targetDraft.id);
+          setTitle(targetDraft.title || targetDraft.topic);
+          setTopic(targetDraft.topic);
+          setFormat(targetDraft.format);
+          setTargetUrl(targetDraft.targetUrl);
+          setTargetKeyword(targetDraft.targetKeyword ?? '');
+          if (
+            targetDraft.searchIntent &&
+            ['Informational', 'Commercial', 'Transactional', 'Local', 'Navigational'].includes(
+              targetDraft.searchIntent
+            )
+          ) {
+            setSearchIntent(targetDraft.searchIntent as typeof searchIntent);
+          }
+          setDraftBody(targetDraft.body);
+          setScore(targetDraft.score);
+          setDraftStatus(targetDraft.status ?? 'draft');
+          setDraftMetadata(targetDraft.metadata);
         } else if (mapped.length === 0) {
           setDraftBody('');
           setDraftMetadata(undefined);
@@ -156,14 +174,16 @@ export const ContentStudioView: React.FC<ContentStudioViewProps> = ({
       setLoadingList(false);
       setKgLoading(false);
     }
-  }, [isReadOnlySample, site.id, activeDraftId]);
+  }, [isReadOnlySample, site.id, initialDraftId]);
 
   useEffect(() => {
-    setActiveDraftId(null);
+    const nextInitial = initialDraftId ?? null;
+    activeDraftIdRef.current = nextInitial;
+    setActiveDraftId(nextInitial);
     if (!isReadOnlySample) {
       loadDraftsAndKnowledge();
     }
-  }, [isReadOnlySample, site.id, loadDraftsAndKnowledge]);
+  }, [isReadOnlySample, site.id, initialDraftId, loadDraftsAndKnowledge]);
 
   const loadVersionsForDraft = async (draftId: string) => {
     if (isReadOnlySample) return;

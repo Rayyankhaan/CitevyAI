@@ -2,6 +2,7 @@ export type NavSectionId =
   | 'overview'
   | 'seo-engine'
   | 'seo-strategy'
+  | 'search-intelligence'
   | 'landing-intelligence'
   | 'aeo-engine'
   | 'geo-engine'

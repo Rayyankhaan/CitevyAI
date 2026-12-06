@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import {
   DEFAULT_PLAN_CATALOG,
   USAGE_METRIC_DEFINITIONS,
@@ -136,20 +137,24 @@ export async function consumeOrgQuota(params: {
   const warningThresholdReached = pct >= 100 ? 100 : pct >= 80 ? 80 : null;
 
   if (warningThresholdReached && res.allowed) {
-    await params.supabase.from('notifications').insert({
-      organization_id: params.organizationId,
-      website_id: params.websiteId ?? null,
-      category: 'quota_warning',
-      severity: warningThresholdReached === 100 ? 'critical' : 'warning',
-      title:
-        warningThresholdReached === 100
-          ? `Monthly ${params.metric} quota reached (${res.used}/${res.limit})`
-          : `Approaching ${params.metric} monthly quota (${Math.round(pct)}%)`,
-      body: allowOverage
-        ? `Your workspace has consumed ${res.used} of ${res.limit} included ${params.metric}. Overages are tracked on your billing period.`
-        : `Your workspace has consumed ${res.used} of ${res.limit} included ${params.metric}. Upgrade your plan to avoid interruptions.`,
-      action_url: '/dashboard?section=billing',
-    });
+    try {
+      const notifDb = createSupabaseAdminClient() ?? params.supabase;
+      await notifDb.from('notifications').insert({
+        organization_id: params.organizationId,
+        category: 'quota_warning',
+        severity: warningThresholdReached === 100 ? 'error' : 'warning',
+        title:
+          warningThresholdReached === 100
+            ? `Monthly ${params.metric} quota reached (${res.used}/${res.limit})`
+            : `Approaching ${params.metric} monthly quota (${Math.round(pct)}%)`,
+        subtitle: allowOverage
+          ? `Your workspace has consumed ${res.used} of ${res.limit} included ${params.metric}. Overages are tracked on your billing period.`
+          : `Your workspace has consumed ${res.used} of ${res.limit} included ${params.metric}. Upgrade your plan to avoid interruptions.`,
+        target_section: '/dashboard?section=billing',
+      });
+    } catch {
+      // Notification creation must not fail quota consumption
+    }
   }
 
   return {
@@ -227,7 +232,7 @@ export async function getOrgUsageOverview(params: {
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', params.organizationId),
     params.supabase
-      .from('seo_keyword_research')
+      .from('keyword_research_records')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', params.organizationId),
   ]);

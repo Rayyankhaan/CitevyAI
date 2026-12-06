@@ -148,7 +148,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {openMenu === 'site' && (
             <div className="absolute left-0 top-[calc(100%+8px)] min-w-[220px] p-1.5 z-50 rounded-xl border border-[var(--line-strong)] bg-[var(--elevated)] shadow-2xl">
-              {websites.map((site) => (
+              {(websites.filter((w) => !selectedOrgId || w.orgId === selectedOrgId).length > 0
+                ? websites.filter((w) => !selectedOrgId || w.orgId === selectedOrgId)
+                : websites
+              ).map((site) => (
                 <button
                   key={site.id}
                   type="button"
@@ -225,7 +228,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             ? 'LIVE CONNECTED'
             : isReadOnlySample
             ? 'SAMPLE PREVIEW'
-            : 'SAMPLE DATA'}
+            : 'AWAITING CRAWL'}
         </span>
 
         {/* Theme Switcher */}
@@ -248,7 +251,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="relative w-8 h-8 rounded-[8px] border border-[var(--line)] bg-[var(--glass)] hover:bg-[var(--glass-hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] transition-colors"
           >
             <FigmaIcon name="bell" size={15} />
-            <span className="absolute right-1.5 top-1.5 w-1.5 h-1.5 rounded-full bg-[#5278ff]" />
+            {isReadOnlySample && (
+              <span className="absolute right-1.5 top-1.5 w-1.5 h-1.5 rounded-full bg-[#5278ff]" />
+            )}
           </button>
 
           {openMenu === 'notifications' && (
@@ -263,48 +268,54 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <FigmaIcon name="close" size={14} />
                 </button>
               </div>
-              <div className="divide-y divide-[var(--line)]">
-                {[
-                  {
-                    icon: 'spark' as const,
-                    title: 'FAQPage JSON-LD ready for approval',
-                    desc: 'AutoPilot • 94% confidence • 14m ago',
-                    target: 'autopilot' as NavSectionId,
-                  },
-                  {
-                    icon: 'shield' as const,
-                    title: 'Crawler policy changed',
-                    desc: 'AI Crawler Auditor • 2h ago',
-                    target: 'crawler-auditor' as NavSectionId,
-                  },
-                  {
-                    icon: 'link' as const,
-                    title: 'GBP connector attention needed',
-                    desc: 'Integrations • Sample baseline status',
-                    target: 'integrations' as NavSectionId,
-                  },
-                ].map((item) => (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      onNavigate(item.target);
-                    }}
-                    className="w-full p-3 flex items-start gap-2.5 text-left hover:bg-[var(--glass)] transition-colors"
-                  >
-                    <span className="w-7 h-7 rounded-lg bg-[rgba(82,120,255,0.12)] text-[#8da5ff] grid place-items-center shrink-0">
-                      <FigmaIcon name={item.icon} size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <b className="block text-[12px] font-medium text-[var(--text)] truncate">
-                        {item.title}
-                      </b>
-                      <p className="text-[11px] text-[var(--muted)] truncate">{item.desc}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {isReadOnlySample ? (
+                <div className="divide-y divide-[var(--line)]">
+                  {[
+                    {
+                      icon: 'spark' as const,
+                      title: 'FAQPage JSON-LD ready for approval',
+                      desc: 'AutoPilot • Sample preview • 14m ago',
+                      target: 'autopilot' as NavSectionId,
+                    },
+                    {
+                      icon: 'shield' as const,
+                      title: 'Crawler policy changed',
+                      desc: 'AI Crawler Auditor • Sample preview • 2h ago',
+                      target: 'crawler-auditor' as NavSectionId,
+                    },
+                    {
+                      icon: 'link' as const,
+                      title: 'GBP connector attention needed',
+                      desc: 'Integrations • Sample baseline status',
+                      target: 'integrations' as NavSectionId,
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onNavigate(item.target);
+                      }}
+                      className="w-full p-3 flex items-start gap-2.5 text-left hover:bg-[var(--glass)] transition-colors"
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-[rgba(82,120,255,0.12)] text-[#8da5ff] grid place-items-center shrink-0">
+                        <FigmaIcon name={item.icon} size={14} />
+                      </span>
+                      <div className="min-w-0">
+                        <b className="block text-[12px] font-medium text-[var(--text)] truncate">
+                          {item.title}
+                        </b>
+                        <p className="text-[11px] text-[var(--muted)] truncate">{item.desc}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-3.5 text-[12px] text-[var(--muted)]">
+                  Live workspace notifications and delivery preferences are managed in the Notification Center.
+                </div>
+              )}
               <div className="p-2 border-t border-[var(--line)] bg-[var(--surface)]">
                 <button
                   type="button"

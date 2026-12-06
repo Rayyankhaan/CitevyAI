@@ -415,6 +415,65 @@ export async function crawlAndCompareCompetitor(params: {
       .select('id')
       .single();
 
+    // Persist individual SSRF-crawled competitor pages for deep content & gap inspection
+    const pageRows = crawlResult.pages.slice(0, 25).map((p) => {
+      const pageTopics = extractTopicsFromCrawledPages(
+        [
+          {
+            url: p.url,
+            title: p.title,
+            h1Texts: p.h1Texts,
+            headings: p.headings,
+          },
+        ],
+        params.competitorDomain
+      )
+        .slice(0, 10)
+        .map((t) => t.topic);
+
+      const internalLinksSample = Array.from(
+        new Set(
+          (p.extractedLinks ?? [])
+            .filter((l) => l.isInternal)
+            .map((l) => l.normalizedUrl)
+        )
+      ).slice(0, 12);
+
+      return {
+        organization_id: params.organizationId,
+        website_id: params.websiteId,
+        competitor_id: params.competitorId,
+        competitor_domain: params.competitorDomain,
+        url: p.url,
+        http_status: p.httpStatus,
+        title: p.title,
+        meta_description: p.metaDescription,
+        h1_texts: p.h1Texts,
+        headings_json: p.headings.slice(0, 30),
+        internal_links_count: p.internalLinksCount,
+        internal_links_sample: internalLinksSample,
+        schema_types: p.schemaTypes,
+        word_count: p.wordCount,
+        extracted_topics: pageTopics,
+        response_time_ms: p.responseTimeMs > 0 ? Math.round(p.responseTimeMs) : null,
+        crawled_at: comparison.comparedAt,
+      };
+    });
+
+    if (pageRows.length > 0) {
+      const { error: pagesErr } = await params.supabase
+        .from('competitor_crawled_pages')
+        .upsert(pageRows, { onConflict: 'competitor_id,url' });
+
+      if (pagesErr) {
+        serverLog('warn', 'competitor.crawled_pages_upsert_warning', {
+          websiteId: params.websiteId,
+          competitorId: params.competitorId,
+          message: pagesErr.message,
+        });
+      }
+    }
+
     serverLog('info', 'competitor.crawl_completed', {
       websiteId: params.websiteId,
       competitorDomain: params.competitorDomain,
@@ -449,6 +508,29 @@ export async function crawlAndCompareCompetitor(params: {
 
     return { ok: false as const, error: message };
   }
+}
+
+export async function listCompetitorCrawledPages(params: {
+  supabase: SupabaseClient;
+  websiteId: string;
+  competitorId?: string;
+}) {
+  let query = params.supabase
+    .from('competitor_crawled_pages')
+    .select('*')
+    .eq('website_id', params.websiteId)
+    .order('crawled_at', { ascending: false })
+    .limit(120);
+
+  if (params.competitorId) {
+    query = query.eq('competitor_id', params.competitorId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    return [];
+  }
+  return data ?? [];
 }
 
 export async function listCompetitorIntelligence(params: {

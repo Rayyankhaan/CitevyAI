@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LandingAuditRecord,
   LandingRecommendationItem,
@@ -195,6 +195,10 @@ export const LandingIntelligenceView: React.FC<LandingIntelligenceViewProps> = (
 
   // Optimizer & Side-by-Side Diff State
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const activeDraftIdRef = useRef<string | null>(activeDraftId);
+  useEffect(() => {
+    activeDraftIdRef.current = activeDraftId;
+  }, [activeDraftId]);
   const [draftTitle, setDraftTitle] = useState('Optimized Landing Copy');
   const [originalCopy, setOriginalCopy] = useState(isReadOnlySample ? SAMPLE_DIFF_ORIGINAL : '');
   const [proposedCopy, setProposedCopy] = useState(isReadOnlySample ? SAMPLE_DIFF_PROPOSED : '');
@@ -231,10 +235,10 @@ export const LandingIntelligenceView: React.FC<LandingIntelligenceViewProps> = (
       setDrafts(loadedDrafts);
       setGscConnected(Boolean(json.gscConnected));
 
-      if (loadedAudits.length > 0 && !selectedAuditId) {
-        setSelectedAuditId(loadedAudits[0].id);
+      if (loadedAudits.length > 0) {
+        setSelectedAuditId((prev) => prev || loadedAudits[0].id);
       }
-      if (loadedDrafts.length > 0 && !activeDraftId) {
+      if (loadedDrafts.length > 0 && !activeDraftIdRef.current) {
         const d = loadedDrafts[0];
         setActiveDraftId(d.id);
         setDraftTitle(d.title);
@@ -246,7 +250,7 @@ export const LandingIntelligenceView: React.FC<LandingIntelligenceViewProps> = (
     } finally {
       setLoading(false);
     }
-  }, [isReadOnlySample, site.id, selectedAuditId, activeDraftId]);
+  }, [isReadOnlySample, site.id]);
 
   useEffect(() => {
     setPageUrl(`https://${site.domain}/`);
@@ -258,6 +262,7 @@ export const LandingIntelligenceView: React.FC<LandingIntelligenceViewProps> = (
       setProposedCopy(SAMPLE_DIFF_PROPOSED);
       return;
     }
+    activeDraftIdRef.current = null;
     setSelectedAuditId('');
     setActiveDraftId(null);
     loadAuditsData();

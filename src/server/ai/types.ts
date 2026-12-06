@@ -12,7 +12,9 @@ export type AiFeatureCategory =
   | 'knowledge_extraction'
   | 'seo_strategy_analysis'
   | 'landing_audit'
-  | 'landing_optimization';
+  | 'landing_optimization'
+  | 'keyword_intent_classification'
+  | 'keyword_opportunity_synthesis';
 
 export interface GroundedCitationSource {
   url: string;

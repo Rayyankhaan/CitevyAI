@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { requireOrgAccess } from '@/src/server/authContext';
 import { createTeamInvitation, listTeamAndInvitations } from '@/src/server/agency/teamService';
 
@@ -125,11 +126,16 @@ export async function DELETE(request: NextRequest) {
   });
   if (!access.ok) return access.response;
 
-  await access.ctx.supabase
+  const inviteDb = createSupabaseAdminClient() ?? access.ctx.supabase;
+  const { error } = await inviteDb
     .from('team_invitations')
     .update({ status: 'revoked' })
     .eq('id', inviteId)
     .eq('organization_id', orgId);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true }, { status: 200 });
 }

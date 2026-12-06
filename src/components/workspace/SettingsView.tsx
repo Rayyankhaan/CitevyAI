@@ -127,6 +127,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setOrgNameInput(organization.name);
   }, [organization.name]);
 
+  useEffect(() => {
+    const orgFiltered = websites.filter((w) => w.orgId === organization.id);
+    const source = orgFiltered.length > 0 ? orgFiltered : websites;
+    setManagedSites(
+      source.map((w) => ({
+        id: w.id,
+        domain: w.domain,
+        business_name: w.businessName,
+        industry: w.industry,
+        region_label: w.regionLabel,
+        verification_token: w.verificationToken ?? null,
+        verification_method: w.verificationMethod ?? 'dns_txt',
+        verification_status: w.verificationStatus ?? 'unverified',
+        verified_at: w.verifiedAt ?? null,
+        verification_error: w.verificationError ?? null,
+        crawl_config_json: w.crawlConfig ?? {
+          maxPages: 25,
+          maxDepth: 3,
+          crawlFrequency: 'manual',
+          respectRobotsTxt: true,
+          checkExternalLinks: true,
+        },
+      }))
+    );
+  }, [websites, organization.id]);
+
   const loadManagedWebsites = useCallback(async () => {
     if (isReadOnlySample || !organization.id) return;
     try {

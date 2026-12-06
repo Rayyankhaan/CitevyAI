@@ -72,13 +72,20 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
   const markRead = async (notificationId?: string, markAll = false) => {
     if (isReadOnlySample) return;
-    const res = await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ organizationId: organization.id, notificationId, markAll }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId: organization.id, notificationId, markAll }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        onNotify(json.error ?? 'Failed updating notification status.');
+        return;
+      }
       await loadData();
+    } catch {
+      onNotify('Network error updating notification status.');
     }
   };
 
@@ -88,20 +95,27 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       onNotify('Sample Preview: Sign in to save notification preferences.');
       return;
     }
-    const res = await fetch('/api/notifications', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        organizationId: organization.id,
-        inAppEnabled: prefs.in_app_enabled,
-        emailEnabled: prefs.email_enabled,
-        digestFrequency: prefs.digest_frequency,
-        whatsappEnabled: prefs.whatsapp_enabled,
-        categories: prefs.categories_json,
-      }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          organizationId: organization.id,
+          inAppEnabled: prefs.in_app_enabled,
+          emailEnabled: prefs.email_enabled,
+          digestFrequency: prefs.digest_frequency,
+          whatsappEnabled: prefs.whatsapp_enabled,
+          categories: prefs.categories_json,
+        }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        onNotify(json.error ?? 'Failed saving notification preferences.');
+        return;
+      }
       onNotify('Saved 13-category notification preferences.');
+    } catch {
+      onNotify('Network error saving notification preferences.');
     }
   };
 

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { sendTransactionalEmail } from '@/src/server/notifications/notificationService';
 import { consumeOrgQuota } from '@/src/server/usage/quotaService';
 import type { CommercialOrgRole, DisplayOrgRole, TeamInvitationItem, TeamMember } from '@/src/types/rankpilot';
@@ -32,7 +33,7 @@ export async function listTeamAndInvitations(params: {
   const [{ data: memberRows }, { data: inviteRows }] = await Promise.all([
     params.supabase
       .from('organization_members')
-      .select('id, user_id, role, status, joined_at, created_at, profiles(full_name, email)')
+      .select('id, user_id, role, status, last_active_at, created_at, profiles(full_name, email)')
       .eq('organization_id', params.organizationId)
       .order('created_at', { ascending: true }),
     params.supabase
@@ -57,7 +58,11 @@ export async function listTeamAndInvitations(params: {
       email,
       role: toDisplayRole(String(row.role)),
       status: row.status === 'invited' ? 'Invited' : 'Active',
-      lastActive: row.joined_at ? `Joined ${String(row.joined_at).slice(0, 10)}` : 'Active',
+      lastActive: row.last_active_at
+        ? `Last active ${String(row.last_active_at).slice(0, 10)}`
+        : row.created_at
+        ? `Joined ${String(row.created_at).slice(0, 10)}`
+        : 'Active',
     };
   });
 
@@ -103,7 +108,8 @@ export async function createTeamInvitation(params: {
   const tokenHash = hashInviteToken(rawToken);
   const expiresAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
 
-  const { data: inviteRow, error } = await params.supabase
+  const inviteDb = createSupabaseAdminClient() ?? params.supabase;
+  const { data: inviteRow, error } = await inviteDb
     .from('team_invitations')
     .insert({
       organization_id: params.organizationId,

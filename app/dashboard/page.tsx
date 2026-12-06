@@ -15,6 +15,7 @@ const VALID_SECTIONS = new Set<NavSectionId>([
   'overview',
   'seo-engine',
   'seo-strategy',
+  'search-intelligence',
   'landing-intelligence',
   'aeo-engine',
   'geo-engine',

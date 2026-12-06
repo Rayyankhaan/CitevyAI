@@ -46,6 +46,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [dateRangeEnd, setDateRangeEnd] = useState(today);
   const [selectedSections, setSelectedSections] = useState<string[]>(REPORT_SECTIONS.map((s) => s.id));
 
+  useEffect(() => {
+    setTitle(`${site.businessName} — Monthly Search & AI Visibility Report`);
+    setWhiteLabelBrand(organization.name);
+  }, [site.id, site.businessName, organization.name]);
+
   const [reports, setReports] = useState<GeneratedReportSummary[]>([]);
   const [schedules, setSchedules] = useState<ScheduledReportItem[]>([]);
   const [cadence, setCadence] = useState<'weekly' | 'biweekly' | 'monthly'>('weekly');

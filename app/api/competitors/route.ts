@@ -9,6 +9,7 @@ import {
 } from '@/src/server/billing/plansAndEntitlements';
 import {
   crawlAndCompareCompetitor,
+  listCompetitorCrawledPages,
   listCompetitorIntelligence,
 } from '@/src/server/competitors/competitorService';
 
@@ -21,12 +22,18 @@ export async function GET(request: NextRequest) {
   const access = await requireWebsiteAccess({ websiteId });
   if (!access.ok) return access.response;
 
-  const data = await listCompetitorIntelligence({
-    supabase: access.ctx.supabase,
-    websiteId,
-  });
+  const [data, competitorPages] = await Promise.all([
+    listCompetitorIntelligence({
+      supabase: access.ctx.supabase,
+      websiteId,
+    }),
+    listCompetitorCrawledPages({
+      supabase: access.ctx.supabase,
+      websiteId,
+    }),
+  ]);
 
-  return NextResponse.json(data, { status: 200 });
+  return NextResponse.json({ ...data, competitorPages }, { status: 200 });
 }
 
 export async function POST(request: NextRequest) {

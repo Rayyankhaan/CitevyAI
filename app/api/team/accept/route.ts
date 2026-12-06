@@ -57,11 +57,12 @@ export async function POST(request: NextRequest) {
     {
       organization_id: invite.organization_id,
       user_id: session.ctx.user.id,
+      invited_email: userEmail,
       role: invite.role,
       status: 'active',
-      joined_at: new Date().toISOString(),
+      last_active_at: new Date().toISOString(),
     },
-    { onConflict: 'organization_id,user_id' }
+    { onConflict: 'organization_id,invited_email' }
   );
 
   await adminClient

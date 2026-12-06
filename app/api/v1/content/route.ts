@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const websiteId = request.nextUrl.searchParams.get('websiteId');
   let query = auth.ctx.adminClient
     .from('content_drafts')
-    .select('id, website_id, title, format, target_url, status, score, word_count, created_at')
+    .select('id, website_id, title, format, target_url, status, aeo_score, word_count, created_at')
     .eq('organization_id', auth.ctx.organizationId)
     .order('created_at', { ascending: false })
     .limit(30);

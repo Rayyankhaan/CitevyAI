@@ -50,6 +50,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ isPlatformAdmin, onNotify 
   }
 
   const updatePlanPricing = async (plan: SubscriptionPlanConfig) => {
+    setErrorMsg('');
     const res = await fetch('/api/admin', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -64,10 +65,29 @@ export const AdminView: React.FC<AdminViewProps> = ({ isPlatformAdmin, onNotify 
         entitlements: plan.entitlements,
       }),
     });
-    if (res.ok) {
-      onNotify(`Saved updated configuration for ${plan.name} plan.`);
-      await loadAdmin();
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      const msg = json.error ?? `Failed updating ${plan.name} plan.`;
+      setErrorMsg(msg);
+      onNotify(msg);
+      return;
     }
+    onNotify(`Saved updated configuration for ${plan.name} plan.`);
+    await loadAdmin();
+  };
+
+  const updatePlanField = (
+    planId: SubscriptionPlanConfig['id'],
+    updater: (plan: SubscriptionPlanConfig) => SubscriptionPlanConfig
+  ) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            plans: prev.plans.map((item) => (item.id === planId ? updater(item) : item)),
+          }
+        : prev
+    );
   };
 
   return (
@@ -118,9 +138,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ isPlatformAdmin, onNotify 
                     INR / mo:
                     <input
                       type="number"
-                      defaultValue={p.monthlyPriceInr}
+                      value={p.monthlyPriceInr}
                       onChange={(e) => {
-                        p.monthlyPriceInr = Number(e.target.value);
+                        const nextVal = Number(e.target.value);
+                        updatePlanField(p.id, (item) => ({ ...item, monthlyPriceInr: nextVal }));
                       }}
                       className="mt-1 w-full h-8 px-2 rounded border border-[var(--line)] bg-[var(--elevated)] font-mono text-[12px] text-[var(--text)]"
                     />
@@ -129,9 +150,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ isPlatformAdmin, onNotify 
                     Crawl Pages Cap:
                     <input
                       type="number"
-                      defaultValue={p.quotas.crawl_pages}
+                      value={p.quotas.crawl_pages}
                       onChange={(e) => {
-                        p.quotas.crawl_pages = Number(e.target.value);
+                        const nextCap = Number(e.target.value);
+                        updatePlanField(p.id, (item) => ({
+                          ...item,
+                          quotas: { ...item.quotas, crawl_pages: nextCap },
+                        }));
                       }}
                       className="mt-1 w-full h-8 px-2 rounded border border-[var(--line)] bg-[var(--elevated)] font-mono text-[12px] text-[var(--text)]"
                     />

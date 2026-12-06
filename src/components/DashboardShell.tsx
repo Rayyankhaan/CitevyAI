@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   INITIAL_AIO_OPPORTUNITIES,
@@ -41,6 +41,7 @@ import { IntegrationsView } from './engines/IntegrationsView';
 import { LandingIntelligenceView } from './engines/LandingIntelligenceView';
 import { LocalSeoView } from './engines/LocalSeoView';
 import { ReportsView } from './engines/ReportsView';
+import { SearchIntelligenceView } from './engines/SearchIntelligenceView';
 import { SeoEngineView } from './engines/SeoEngineView';
 import { SeoStrategyPlannerView } from './engines/SeoStrategyPlannerView';
 import { AdminView } from './workspace/AdminView';
@@ -81,6 +82,11 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [organizations, setOrganizations] = useState<Organization[]>(workspace.organizations);
   const [websites, setWebsites] = useState<WebsiteProfile[]>(workspace.websites);
 
+  useEffect(() => {
+    setOrganizations(workspace.organizations);
+    setWebsites(workspace.websites);
+  }, [workspace.organizations, workspace.websites]);
+
   const defaultSite =
     (initialSiteId ? workspace.websites.find((w) => w.id === initialSiteId) : undefined) ??
     workspace.websites[0];
@@ -111,6 +117,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     isReadOnlySample ? INITIAL_INTEGRATIONS : []
   );
   const [studioTopic, setStudioTopic] = useState<string | undefined>(undefined);
+  const [studioDraftId, setStudioDraftId] = useState<string | undefined>(undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -142,9 +149,14 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     [organizations, selectedOrgId]
   );
 
+  const orgWebsites = useMemo(() => {
+    const filtered = websites.filter((w) => w.orgId === selectedOrgId);
+    return filtered.length > 0 ? filtered : websites;
+  }, [websites, selectedOrgId]);
+
   const selectedSite = useMemo(
-    () => websites.find((w) => w.id === selectedSiteId) ?? websites[0],
-    [websites, selectedSiteId]
+    () => orgWebsites.find((w) => w.id === selectedSiteId) ?? orgWebsites[0] ?? websites[0],
+    [orgWebsites, websites, selectedSiteId]
   );
 
   const [awaitingApprovalOverride, setAwaitingApprovalOverride] = useState<number | null>(null);
@@ -172,6 +184,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       setSelectedSiteId(matchingSite.id);
     }
   };
+
+  const handleCompetitorsUpdated = useCallback(
+    (updatedRivals: WebsiteProfile['competitors']) => {
+      setWebsites((prev) =>
+        prev.map((w) =>
+          w.id === selectedSiteId
+            ? {
+                ...w,
+                competitors: [
+                  ...w.competitors.filter((c) => c.isSelf),
+                  ...updatedRivals.filter((c) => !c.isSelf),
+                ],
+              }
+            : w
+        )
+      );
+    },
+    [selectedSiteId]
+  );
 
   const handleSignOut = async () => {
     if (isReadOnlySample) {
@@ -333,8 +364,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     setOrganizations((prev) => prev.map((o) => (o.id === selectedOrgId ? { ...o, name } : o)));
   };
 
-  const openContentStudioWithTopic = (topic: string) => {
+  const openContentStudioWithTopic = (topic: string, draftId?: string) => {
     setStudioTopic(topic);
+    setStudioDraftId(draftId);
     setActiveSection('content-studio');
   };
 
@@ -402,7 +434,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           organizations={organizations}
           selectedOrgId={selectedOrgId}
           onSelectOrg={handleSelectOrg}
-          websites={websites}
+          websites={orgWebsites}
           selectedSite={selectedSite}
           onSelectSite={(id) => setSelectedSiteId(id)}
           onStartOnboarding={() => {
@@ -491,6 +523,15 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               searchQuery={searchQuery}
               isReadOnlySample={isReadOnlySample}
               onOpenContentStudio={openContentStudioWithTopic}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'search-intelligence' && (
+            <SearchIntelligenceView
+              site={selectedSite}
+              isReadOnlySample={isReadOnlySample}
+              onOpenContentStudioDraft={openContentStudioWithTopic}
               onNotify={showToast}
             />
           )}
@@ -596,21 +637,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               site={selectedSite}
               isReadOnlySample={isReadOnlySample}
               onAddCompetitor={handleAddCompetitor}
-              onCompetitorsUpdated={(updatedRivals) => {
-                setWebsites((prev) =>
-                  prev.map((w) =>
-                    w.id === selectedSiteId
-                      ? {
-                          ...w,
-                          competitors: [
-                            ...w.competitors.filter((c) => c.isSelf),
-                            ...updatedRivals.filter((c) => !c.isSelf),
-                          ],
-                        }
-                      : w
-                  )
-                );
-              }}
+              onCompetitorsUpdated={handleCompetitorsUpdated}
               onOpenContentStudio={openContentStudioWithTopic}
               onNotify={showToast}
             />
@@ -621,6 +648,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               site={selectedSite}
               isReadOnlySample={isReadOnlySample}
               initialTopic={studioTopic}
+              initialDraftId={studioDraftId}
               onSendToAutoPilot={(action) => handleAddAutoPilotAction(action, true)}
               onNotify={showToast}
             />

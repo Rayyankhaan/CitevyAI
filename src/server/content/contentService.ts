@@ -110,7 +110,7 @@ export async function generateAndSaveContentDraft(params: {
       .eq('status', 'open')
       .limit(8),
     params.supabase
-      .from('seo_keyword_research')
+      .from('keyword_research_records')
       .select('keyword, search_intent, monthly_volume, priority_score')
       .eq('website_id', params.websiteId)
       .order('priority_score', { ascending: false })

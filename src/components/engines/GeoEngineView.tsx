@@ -150,8 +150,8 @@ export const GeoEngineView: React.FC<GeoEngineViewProps> = ({
       setBrandMentionRate(Number(json.brandMentionRate ?? 0));
       setDiagnostics(json.latestDiagnostics ?? null);
 
-      if ((json.responses ?? []).length > 0 && !selectedResponseId) {
-        setSelectedResponseId(String(json.responses[0].id));
+      if ((json.responses ?? []).length > 0) {
+        setSelectedResponseId((prev) => prev || String(json.responses[0].id));
       }
 
       const latest = json.latestRun as LiveVisibilityRun | null;
@@ -164,7 +164,7 @@ export const GeoEngineView: React.FC<GeoEngineViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [isReadOnlySample, site.id, selectedResponseId]);
+  }, [isReadOnlySample, site.id]);
 
   useEffect(() => {
     setSelectedResponseId('');

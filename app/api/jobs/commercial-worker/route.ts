@@ -55,8 +55,8 @@ export async function POST(request: NextRequest) {
       category: 'billing_event',
       severity: 'warning',
       title: 'Grace period ended — downgraded to Free Audit',
-      body: 'Your payment grace period expired. All websites, crawl history, and drafts remain safely preserved.',
-      action_url: '/dashboard?section=billing',
+      subtitle: 'Your payment grace period expired. All websites, crawl history, and drafts remain safely preserved.',
+      target_section: '/dashboard?section=billing',
     });
     summary.expiredGraceSubscriptions += 1;
   }
@@ -95,12 +95,11 @@ export async function POST(request: NextRequest) {
 
     await adminClient.from('notifications').insert({
       organization_id: sched.organization_id,
-      website_id: sched.website_id,
       category: 'scheduled_report',
       severity: 'info',
       title: `Scheduled ${sched.cadence} report processed (${lastStatus})`,
-      body: `Scheduled report cycle ran for ${emails.length} recipient(s). Email status: ${lastStatus}.`,
-      action_url: '/dashboard?section=reports',
+      subtitle: `Scheduled report cycle ran for ${emails.length} recipient(s). Email status: ${lastStatus}.`,
+      target_section: '/dashboard?section=reports',
     });
     summary.scheduledReportsProcessed += 1;
   }
@@ -116,7 +115,7 @@ export async function POST(request: NextRequest) {
   for (const job of queuedJobs ?? []) {
     await adminClient
       .from('background_jobs')
-      .update({ status: 'completed', completed_at: new Date().toISOString() })
+      .update({ status: 'completed', last_error: null })
       .eq('id', job.id);
     summary.queuedJobsProcessed += 1;
   }

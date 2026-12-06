@@ -186,17 +186,17 @@ export async function generateWhiteLabelReport(params: {
       .limit(5),
     params.supabase
       .from('ai_citation_sources')
-      .select('domain, source_url, mention_count')
+      .select('domain, source_url, citation_count')
       .eq('website_id', params.websiteId)
       .limit(15),
     params.supabase
-      .from('seo_keyword_research')
+      .from('keyword_research_records')
       .select('keyword, search_intent, monthly_volume, keyword_difficulty, research_source, retrieved_at')
       .eq('website_id', params.websiteId)
       .limit(20),
     params.supabase.from('competitors').select('domain').eq('website_id', params.websiteId),
     params.supabase
-      .from('landing_audits')
+      .from('landing_page_audits')
       .select('page_url, overall_score, recommended_layout, created_at')
       .eq('website_id', params.websiteId)
       .order('created_at', { ascending: false })

@@ -590,3 +590,77 @@ export const updateOrganizationSchema = z.object({
   name: z.string().trim().min(2, 'Organization name must be at least 2 characters.').max(120).optional(),
   webhookUrl: z.string().trim().url('Enter a valid public HTTPS webhook URL.').or(z.literal('')).optional(),
 });
+
+// ============================================================================
+// PHASE 2: REAL KEYWORD INTELLIGENCE, CONTENT GAPS & RANK TRACKING SCHEMAS
+// ============================================================================
+
+export const searchProviderEnum = z.enum([
+  'auto',
+  'dataforseo',
+  'serper',
+  'serpapi',
+  'google_search_console',
+  'google_autocomplete',
+]);
+
+export const keywordIntentEnum = z.enum([
+  'Informational',
+  'Commercial',
+  'Transactional',
+  'Navigational',
+]);
+
+export const runKeywordDiscoverySchema = z.object({
+  websiteId: z.string().uuid(),
+  seedKeyword: z.string().trim().min(2, 'Enter a seed keyword (at least 2 characters).').max(160),
+  country: z.string().trim().min(2).max(4).optional().default('US'),
+  language: z.string().trim().min(2).max(8).optional().default('en'),
+  targetIntent: z
+    .enum(['All', 'Informational', 'Commercial', 'Transactional', 'Navigational'])
+    .optional()
+    .default('All'),
+  competitorDomains: z.array(domainSchema).max(5).optional().default([]),
+  provider: searchProviderEnum.optional().default('auto'),
+  limit: z.coerce.number().int().min(5).max(50).optional().default(30),
+  useAi: z.boolean().optional().default(true),
+});
+
+export const overrideKeywordIntentSchema = z.object({
+  websiteId: z.string().uuid(),
+  keywordId: z.string().uuid(),
+  intent: keywordIntentEnum,
+});
+
+export const analyzeContentGapsSchema = z.object({
+  websiteId: z.string().uuid(),
+  useAi: z.boolean().optional().default(true),
+});
+
+export const updateContentGapStatusSchema = z.object({
+  websiteId: z.string().uuid(),
+  gapId: z.string().uuid().optional(),
+  opportunityId: z.string().uuid().optional(),
+  gapStatus: z.enum(['open', 'in_progress', 'addressed', 'dismissed']).optional(),
+  opportunityStatus: z.enum(['open', 'sent_to_studio', 'drafted', 'dismissed']).optional(),
+});
+
+export const sendOpportunityToStudioSchema = z.object({
+  websiteId: z.string().uuid(),
+});
+
+export const addTrackedKeywordSchema = z.object({
+  websiteId: z.string().uuid(),
+  keyword: z.string().trim().min(2, 'Keyword must be at least 2 characters.').max(180),
+  targetUrl: z.string().trim().max(400).optional(),
+  country: z.string().trim().min(2).max(4).optional().default('US'),
+  language: z.string().trim().min(2).max(8).optional().default('en'),
+  device: z.enum(['desktop', 'mobile']).optional().default('desktop'),
+});
+
+export const runRankCheckSchema = z.object({
+  websiteId: z.string().uuid(),
+  keywordIds: z.array(z.string().uuid()).max(15).optional(),
+  provider: searchProviderEnum.optional().default('auto'),
+});
+

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CompetitorRow, WebsiteProfile } from '../../types/rankpilot';
 import { EmptyStateCard, ErrorBanner, LoadingCard } from '../ui/AsyncStates';
 import { EngineHeaderBanner, FigmaIcon } from '../ui/FigmaPrimitives';
@@ -55,6 +55,10 @@ export const CompetitorsView: React.FC<CompetitorsViewProps> = ({
   );
   const [ownPagesCount, setOwnPagesCount] = useState<number>(site.latestCrawlJob?.pages_crawled ?? 0);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
+  const onCompetitorsUpdatedRef = useRef(onCompetitorsUpdated);
+  useEffect(() => {
+    onCompetitorsUpdatedRef.current = onCompetitorsUpdated;
+  }, [onCompetitorsUpdated]);
 
   const loadCompetitors = useCallback(async () => {
     if (isReadOnlySample || !site.id) return;
@@ -73,25 +77,30 @@ export const CompetitorsView: React.FC<CompetitorsViewProps> = ({
         const list = data.competitors ?? [];
         setCompetitors(list);
         setOwnPagesCount(data.ownPagesCount ?? 0);
-        if (list.length > 0 && !selectedDomain) {
-          setSelectedDomain(list[0].domain);
+        if (list.length > 0) {
+          setSelectedDomain((prev) => prev || list[0].domain);
         }
-        onCompetitorsUpdated?.(list);
+        onCompetitorsUpdatedRef.current?.(list);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Network error loading competitors.');
     } finally {
       setLoading(false);
     }
-  }, [isReadOnlySample, site.id, selectedDomain, onCompetitorsUpdated]);
+  }, [isReadOnlySample, site.id]);
 
   useEffect(() => {
     if (isReadOnlySample) {
       setCompetitors(site.competitors);
-      return;
     }
-    loadCompetitors();
-  }, [isReadOnlySample, site.id, site.competitors, loadCompetitors]);
+  }, [isReadOnlySample, site.competitors]);
+
+  useEffect(() => {
+    if (!isReadOnlySample) {
+      setSelectedDomain(null);
+      loadCompetitors();
+    }
+  }, [isReadOnlySample, site.id, loadCompetitors]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();

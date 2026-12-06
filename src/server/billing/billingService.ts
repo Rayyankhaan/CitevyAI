@@ -70,7 +70,7 @@ export async function getBillingOverview(params: {
       .limit(20),
     params.supabase
       .from('invoices')
-      .select('id, invoice_number, amount_cents, currency, plan_id, billing_cycle, status, issued_at')
+      .select('id, invoice_number, amount_inr, plan_name, currency, billing_cycle, status, issued_at, metadata_json')
       .eq('organization_id', params.organizationId)
       .order('issued_at', { ascending: false })
       .limit(20),
@@ -100,11 +100,31 @@ export async function getBillingOverview(params: {
     lastPaymentError: subRow?.last_payment_error ? String(subRow.last_payment_error) : null,
   };
 
+  const invoices: BillingOverviewPayload['invoices'] = (invRows ?? []).map((inv) => {
+    const meta = (inv.metadata_json ?? {}) as { plan_id?: string; amount_minor?: number };
+    return {
+      id: String(inv.id),
+      invoice_number: String(inv.invoice_number ?? ''),
+      amount_cents:
+        typeof meta.amount_minor === 'number'
+          ? meta.amount_minor
+          : Number(inv.amount_inr ?? 0) * 100,
+      currency: String(inv.currency ?? 'INR'),
+      plan_id:
+        typeof meta.plan_id === 'string'
+          ? meta.plan_id
+          : String(inv.plan_name ?? 'free'),
+      billing_cycle: String(inv.billing_cycle ?? 'monthly'),
+      status: String(inv.status ?? 'paid'),
+      issued_at: String(inv.issued_at ?? ''),
+    };
+  });
+
   return {
     plans,
     subscription,
     transactions: (txRows ?? []) as PaymentTransactionItem[],
-    invoices: (invRows ?? []) as BillingOverviewPayload['invoices'],
+    invoices,
     providers: {
       razorpayConfigured: diag.razorpayConfigured,
       stripeConfigured: diag.stripeConfigured,
@@ -183,16 +203,20 @@ export async function activateVerifiedSubscription(params: {
     await params.db.from('invoices').insert({
       organization_id: params.organizationId,
       invoice_number: invoiceNum,
-      amount_cents: params.amountMinor,
+      amount_inr: Math.round(params.amountMinor / 100),
+      plan_name: plan.name,
       currency: params.currency,
       provider: params.provider,
       provider_invoice_id: params.providerInvoiceId ?? null,
-      plan_id: plan.id,
       billing_cycle: params.billingCycle,
       status: 'paid',
       period_start: now.toISOString(),
       period_end: periodEnd.toISOString(),
       issued_at: now.toISOString(),
+      metadata_json: {
+        plan_id: plan.id,
+        amount_minor: params.amountMinor,
+      },
     });
   }
 
@@ -201,8 +225,8 @@ export async function activateVerifiedSubscription(params: {
     category: 'billing_event',
     severity: 'info',
     title: `Subscription updated to ${plan.name}`,
-    body: `Plan quotas updated (${plan.quotas.crawl_pages.toLocaleString()} pages/mo, ${plan.quotas.ai_prompts} AI prompts/mo).`,
-    action_url: '/dashboard?section=billing',
+    subtitle: `Plan quotas updated (${plan.quotas.crawl_pages.toLocaleString()} pages/mo, ${plan.quotas.ai_prompts} AI prompts/mo).`,
+    target_section: '/dashboard?section=billing',
   });
 }
 
@@ -493,10 +517,10 @@ export async function handlePaymentWebhook(params: {
         await params.adminClient.from('notifications').insert({
           organization_id: extracted.organizationId,
           category: 'payment_failure',
-          severity: 'critical',
+          severity: 'error',
           title: 'Subscription payment failed — grace period active',
-          body: `Grace period active until ${graceEnds.slice(0, 10)}. Update your payment method; your sites and data remain untouched.`,
-          action_url: '/dashboard?section=billing',
+          subtitle: `Grace period active until ${graceEnds.slice(0, 10)}. Update your payment method; your sites and data remain untouched.`,
+          target_section: '/dashboard?section=billing',
         });
       } else if (extracted.kind === 'subscription_canceled') {
         await params.adminClient

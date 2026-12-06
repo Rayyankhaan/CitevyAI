@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from '../../config/brand';
 import { TECHNICAL_PAGES } from '../../data/mockData';
 import {
@@ -112,6 +112,10 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
   );
   const [activeJob, setActiveJob] = useState<LiveCrawlJobSummary | null>(site.latestCrawlJob ?? null);
   const [selectedJobId, setSelectedJobId] = useState<string>(site.latestCrawlJob?.id ?? '');
+  const selectedJobIdRef = useRef<string>(selectedJobId);
+  useEffect(() => {
+    selectedJobIdRef.current = selectedJobId;
+  }, [selectedJobId]);
 
   // Crawl config drawer/panel
   const [configOpen, setConfigOpen] = useState(false);
@@ -175,13 +179,14 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
       setHistory(jobs);
       setRecommendations(data.recommendations ?? []);
 
+      const currentSelectedId = selectedJobIdRef.current;
       const target =
-        jobs.find((j) => j.id === selectedJobId) ??
+        jobs.find((j) => j.id === currentSelectedId) ??
         data.latestJob ??
         jobs[0] ??
         null;
       setActiveJob(target);
-      if (target && !selectedJobId) {
+      if (target && !currentSelectedId) {
         setSelectedJobId(target.id);
       }
       const completed = jobs.filter((j) => j.status === 'completed');
@@ -194,7 +199,7 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
     } finally {
       setLoadingOverview(false);
     }
-  }, [isReadOnlySample, site.id, selectedJobId]);
+  }, [isReadOnlySample, site.id]);
 
   const loadJobDetails = useCallback(
     async (jobId: string) => {
@@ -264,7 +269,8 @@ export const SeoEngineView: React.FC<SeoEngineViewProps> = ({
     setCompareTargetJobId('');
     setFindingsPage(1);
     setPagesPage(1);
-  }, [site.id, site.latestCrawlJob]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [site.id]);
 
   useEffect(() => {
     if (!isReadOnlySample) {

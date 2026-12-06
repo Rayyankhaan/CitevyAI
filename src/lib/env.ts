@@ -88,6 +88,10 @@ export function getServerEnv() {
     EMAIL_PROVIDER_API_KEY: (process.env.EMAIL_PROVIDER_API_KEY ?? '').trim(),
     EMAIL_FROM_ADDRESS: (process.env.EMAIL_FROM_ADDRESS ?? '').trim() || 'notifications@citevy.ai',
     PLATFORM_ADMIN_EMAILS: (process.env.PLATFORM_ADMIN_EMAILS ?? '').trim(),
+    DATAFORSEO_LOGIN: (process.env.DATAFORSEO_LOGIN ?? '').trim(),
+    DATAFORSEO_PASSWORD: (process.env.DATAFORSEO_PASSWORD ?? '').trim(),
+    SERPER_API_KEY: (process.env.SERPER_API_KEY ?? '').trim(),
+    SERPAPI_API_KEY: (process.env.SERPAPI_API_KEY ?? '').trim(),
   };
 }
 
@@ -150,6 +154,9 @@ export function getEnvDiagnostics() {
     razorpayConfigured: Boolean(srv?.RAZORPAY_KEY_ID && srv?.RAZORPAY_KEY_SECRET),
     stripeConfigured: Boolean(srv?.STRIPE_SECRET_KEY),
     emailProviderConfigured: Boolean(srv && srv.EMAIL_PROVIDER !== 'none' && srv.EMAIL_PROVIDER_API_KEY),
+    dataforseoConfigured: Boolean(srv?.DATAFORSEO_LOGIN && srv?.DATAFORSEO_PASSWORD),
+    serperConfigured: Boolean(srv?.SERPER_API_KEY),
+    serpapiConfigured: Boolean(srv?.SERPAPI_API_KEY),
     requiredForOnboarding: {
       NEXT_PUBLIC_SUPABASE_URL: supabaseUrlConfigured,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseAnonKeyConfigured,
@@ -165,6 +172,9 @@ export function getEnvDiagnostics() {
       razorpayConfigured: Boolean(srv?.RAZORPAY_KEY_ID && srv?.RAZORPAY_KEY_SECRET),
       stripeConfigured: Boolean(srv?.STRIPE_SECRET_KEY),
       emailProviderConfigured: Boolean(srv && srv.EMAIL_PROVIDER !== 'none' && srv.EMAIL_PROVIDER_API_KEY),
+      dataforseoConfigured: Boolean(srv?.DATAFORSEO_LOGIN && srv?.DATAFORSEO_PASSWORD),
+      serperConfigured: Boolean(srv?.SERPER_API_KEY),
+      serpapiConfigured: Boolean(srv?.SERPAPI_API_KEY),
     },
     invalidVariableNames,
   };
