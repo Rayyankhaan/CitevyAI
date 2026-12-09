@@ -20,6 +20,8 @@ export type NavSectionId =
   | 'notifications'
   | 'billing'
   | 'settings'
+  | 'playground'
+  | 'automation-map'
   | 'admin';
 
 export type AppScreen = 'landing' | 'auth' | 'onboarding' | 'dashboard';
@@ -401,29 +403,50 @@ export interface InvoiceRecord {
   status: 'Paid' | 'Pending';
 }
 
+export type ContentFormatType =
+  | 'FAQPage Schema'
+  | 'AEO Direct Answer'
+  | 'SEO Page Brief'
+  | 'SEO Article'
+  | 'Landing Page Copy'
+  | 'Landing Page Optimization'
+  | 'Product Description'
+  | 'FAQ Block'
+  | 'Meta Tags'
+  | 'Content Refresh'
+  | 'Comparison Article'
+  | 'Tutorial Guide';
+
+export type ContentDraftWorkflowStatus =
+  | 'draft'
+  | 'in_review'
+  | 'approved'
+  | 'scheduled'
+  | 'published'
+  | 'archived';
+
 export interface ContentDraftItem {
   id: string;
   title?: string;
   topic: string;
-  format:
-    | 'FAQPage Schema'
-    | 'AEO Direct Answer'
-    | 'SEO Page Brief'
-    | 'SEO Article'
-    | 'Landing Page Copy'
-    | 'Landing Page Optimization'
-    | 'Product Description'
-    | 'FAQ Block'
-    | 'Meta Tags'
-    | 'Content Refresh';
+  format: ContentFormatType;
   targetUrl: string;
   targetKeyword?: string;
   searchIntent?: string;
   score: number;
+  optimizationScore?: number | null;
   wordCount: number;
+  readingTimeMinutes?: number;
   body: string;
-  status?: 'draft' | 'approved' | 'archived';
+  status?: ContentDraftWorkflowStatus;
   currentVersion?: number;
+  briefId?: string | null;
+  campaignId?: string | null;
+  assigneeUserId?: string | null;
+  lastAutosavedAt?: string | null;
+  publishedAt?: string | null;
+  publishedUrl?: string | null;
+  remoteCmsId?: string | null;
   metadata?: {
     metaTitle?: string;
     metaDescription?: string;
@@ -434,6 +457,7 @@ export interface ContentDraftItem {
     recommendedJsonLdSnippet?: string;
   };
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface LiveKnowledgeEntity {
@@ -864,7 +888,16 @@ export type AutoPilotActionType =
   | 'faq_content_update'
   | 'internal_linking'
   | 'cms_content_update'
-  | 'landing_page_copy';
+  | 'landing_page_copy'
+  | 'create_recommendation'
+  | 'create_content_brief'
+  | 'generate_content_draft'
+  | 'create_citation_opportunity'
+  | 'create_notification'
+  | 'schedule_content'
+  | 'publish_cms_content'
+  | 'trigger_recrawl'
+  | 'generate_report';
 
 export type AutoPilotReadiness =
   | 'preview_only'
@@ -892,6 +925,7 @@ export interface LiveAutoPilotActionRecord {
   finding_id: string | null;
   recommendation_id: string | null;
   checkpoint_id: string | null;
+  rule_id?: string | null;
   source_type: string | null;
   source_id: string | null;
   status: string;
@@ -908,11 +942,16 @@ export interface LiveAutoPilotActionRecord {
   target_connector: string;
   adapter_provider: IntegrationProviderId;
   evidence: string[];
+  trigger_evidence?: Record<string, unknown>;
   diff_lines: string[];
   previous_snapshot: Record<string, unknown> | null;
   proposed_payload: Record<string, unknown> | null;
   change_hash: string | null;
   approved_change_hash: string | null;
+  approval_status?: 'not_required' | 'pending' | 'approved' | 'rejected' | 'changes_requested';
+  changes_requested_reason?: string | null;
+  initiating_identity?: 'user' | 'automation_rule' | 'worker' | 'system';
+  initiated_by_user_id?: string | null;
   idempotency_key: string | null;
   error_note: string | null;
   last_error: string | null;
@@ -925,14 +964,18 @@ export interface LiveAutoPilotActionRecord {
   rejected_reason: string | null;
   cancelled_by: string | null;
   cancelled_at: string | null;
+  started_at?: string | null;
   executed_at: string | null;
   published_at: string | null;
   verified_at: string | null;
+  completed_at?: string | null;
   rollback_at: string | null;
   expires_at: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type AutomationEngineScope = 'seo' | 'keywords' | 'ai_visibility' | 'content' | 'system';
 
 export interface AutoPilotSafetyPolicy {
   id: string;
@@ -942,6 +985,18 @@ export interface AutoPilotSafetyPolicy {
   emergency_stop_reason: string | null;
   emergency_stop_triggered_by: string | null;
   emergency_stop_at: string | null;
+  automation_enabled?: boolean;
+  monitored_engines?: AutomationEngineScope[];
+  monitoring_frequency?: 'hourly' | 'daily' | 'weekly' | 'manual';
+  auto_create_recommendations?: boolean;
+  auto_create_briefs?: boolean;
+  auto_schedule_approved_content?: boolean;
+  approval_policy_json?: {
+    require_for_cms_publish: boolean;
+    require_for_content_edits: boolean;
+    require_for_destructive: boolean;
+    auto_run_monitoring: boolean;
+  };
   require_approval: boolean;
   min_approver_role: 'owner' | 'admin' | 'editor';
   min_confidence: number;
@@ -957,13 +1012,17 @@ export interface AutoPilotSafetyPolicy {
 export interface AutoPilotExecutionRecord {
   id: string;
   autopilot_action_id: string;
+  rule_id?: string | null;
   actor_user_id: string | null;
+  worker_id?: string | null;
   execution_type: string;
   idempotency_key: string | null;
   adapter_provider: string | null;
   adapter_capability: string | null;
   http_status: number | null;
   response_summary: string | null;
+  error_details?: Record<string, unknown> | null;
+  retry_count?: number;
   succeeded: boolean;
   attempt_number: number;
   started_at: string;
@@ -1294,6 +1353,383 @@ export interface NotificationPreferencesRecord {
   categories_json: Record<NotificationCategory, boolean>;
 }
 
+// ============================================================================
+// PHASE 4: ADVANCED CONTENT INTELLIGENCE & CONTENT STUDIO TYPES
+// ============================================================================
 
+export type ContentStrategyRecommendationType =
+  | 'new_pillar_page'
+  | 'supporting_cluster_article'
+  | 'comparison_page'
+  | 'faq_aeo_expansion'
+  | 'refresh_existing_page'
+  | 'product_or_service_page'
+  | 'tutorial_guide';
 
+export interface ContentStrategyEvidenceSource {
+  sourceType:
+    | 'keyword_research'
+    | 'keyword_cluster'
+    | 'competitor_gap'
+    | 'seo_finding'
+    | 'ai_citation_opportunity'
+    | 'crawled_page'
+    | 'website_profile';
+  sourceId?: string;
+  label: string;
+  detail: string;
+}
+
+export interface ContentStrategyRecommendation {
+  id: string;
+  campaign_id: string | null;
+  recommendation_type: ContentStrategyRecommendationType;
+  title: string;
+  target_keyword: string;
+  secondary_keywords: string[];
+  cluster_name: string | null;
+  search_intent: 'Transactional' | 'Commercial' | 'Local' | 'Informational' | 'Navigational';
+  recommended_format: ContentFormatType;
+  target_url: string;
+  priority_level: 'Critical' | 'High' | 'Medium' | 'Low';
+  priority_score: number;
+  rationale: string;
+  evidence_sources_json: ContentStrategyEvidenceSource[];
+  ai_provider: string;
+  status: 'proposed' | 'brief_created' | 'scheduled' | 'in_progress' | 'completed' | 'dismissed';
+  created_at: string;
+}
+
+export interface ContentBriefOutlineNode {
+  level: 'H2' | 'H3';
+  heading: string;
+  notes: string;
+  targetKeywords?: string[];
+}
+
+export interface ContentBriefRecord {
+  id: string;
+  strategy_plan_id: string | null;
+  campaign_id: string | null;
+  seo_title: string;
+  slug: string;
+  target_url: string;
+  meta_description: string;
+  search_intent: 'Transactional' | 'Commercial' | 'Local' | 'Informational' | 'Navigational';
+  primary_keyword: string;
+  secondary_keywords: string[];
+  h1: string;
+  outline_json: ContentBriefOutlineNode[];
+  questions_to_answer: string[];
+  recommended_sections: string[];
+  internal_linking_suggestions: Array<{ url: string; anchorText: string; reason: string }>;
+  external_references_json: Array<{ label: string; guidance: string }>;
+  schema_recommendations: Array<{ schemaType: string; reason: string }>;
+  competitor_observations: string[];
+  ai_citation_opportunities: string[];
+  quality_requirements: string[];
+  target_word_count: number;
+  ai_provider: string;
+  model_id: string;
+  status: 'draft' | 'approved' | 'in_production' | 'completed' | 'archived';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentOptimizationCheck {
+  id: string;
+  category:
+    | 'metadata'
+    | 'headings'
+    | 'keyword_coverage'
+    | 'intent'
+    | 'links'
+    | 'images'
+    | 'readability'
+    | 'structure'
+    | 'schema'
+    | 'duplication';
+  label: string;
+  score: number;
+  maxScore: number;
+  status: 'pass' | 'warning' | 'fail';
+  evidence: string;
+  recommendation: string;
+}
+
+export interface ContentOptimizationRunRecord {
+  id: string;
+  draft_id: string | null;
+  brief_id: string | null;
+  target_url: string;
+  primary_keyword: string;
+  overall_score: number;
+  sub_scores_json: Record<string, number>;
+  checks_json: ContentOptimizationCheck[];
+  keyword_density_pct: number;
+  stuffing_warning: boolean;
+  readability_grade: string;
+  word_count: number;
+  recommendations_json: Array<{ priority: 'High' | 'Medium' | 'Low'; title: string; action: string }>;
+  duplicate_risk_json: {
+    hasOverlap: boolean;
+    overlappingUrls: Array<{ url: string; overlapScore: number; reason: string }>;
+  };
+  created_at: string;
+}
+
+export interface ContentCampaignRecord {
+  id: string;
+  name: string;
+  objective: string;
+  target_audience: string;
+  primary_topic: string;
+  start_date: string | null;
+  end_date: string | null;
+  status: 'planned' | 'active' | 'paused' | 'completed' | 'archived';
+  created_at: string;
+}
+
+export interface ContentCalendarItemRecord {
+  id: string;
+  campaign_id: string | null;
+  brief_id: string | null;
+  draft_id: string | null;
+  title: string;
+  topic: string;
+  target_keyword: string | null;
+  target_url: string;
+  assignee_user_id: string | null;
+  assignee_email: string | null;
+  workflow_state: 'planned' | 'drafting' | 'review' | 'approved' | 'published';
+  scheduled_publish_at: string | null;
+  due_at: string | null;
+  published_at: string | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentApprovalRecord {
+  id: string;
+  draft_id: string;
+  version_number: number;
+  decision: 'submitted_for_review' | 'approved' | 'changes_requested' | 'rejected';
+  comment: string;
+  actor_user_id: string | null;
+  actor_email: string | null;
+  created_at: string;
+}
+
+export interface ContentPublishingJobRecord {
+  id: string;
+  draft_id: string;
+  integration_id: string | null;
+  provider: 'wordpress' | 'webflow' | 'shopify' | 'custom_cms' | 'webhook';
+  target_status: 'draft' | 'scheduled' | 'publish';
+  scheduled_for: string | null;
+  job_status: 'queued' | 'publishing' | 'published' | 'draft_pushed' | 'scheduled' | 'failed' | 'retry_scheduled';
+  approved_by: string;
+  approved_at: string;
+  remote_post_id: string | null;
+  remote_url: string | null;
+  http_status: number | null;
+  attempt_count: number;
+  max_attempts: number;
+  error_message: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentPerformanceRow {
+  draftId: string | null;
+  title: string;
+  targetUrl: string;
+  status: string;
+  gscAvailable: boolean;
+  ga4Available: boolean;
+  indexAvailable: boolean;
+  aiCitationsAvailable: boolean;
+  impressions: number | null;
+  clicks: number | null;
+  ctr: number | null;
+  avgPosition: number | null;
+  organicSessions: number | null;
+  indexedStatus: string;
+  aiCitationCount: number;
+  optimizationScore: number | null;
+  provenanceNotes: string[];
+  measuredAt: string | null;
+}
+
+// ============================================================================
+// PHASE 5: AUTOPILOT & INTELLIGENT GROWTH AUTOMATION TYPES
+// ============================================================================
+
+export type AutomationTriggerType =
+  | 'critical_seo_finding'
+  | 'technical_score_drop'
+  | 'robots_sitemap_change'
+  | 'keyword_opportunity_detected'
+  | 'ranking_drop'
+  | 'competitor_citation_gain'
+  | 'brand_mention_drop'
+  | 'content_draft_approved'
+  | 'outdated_content'
+  | 'missing_internal_links'
+  | 'publishing_failure';
+
+export type AutomationConditionOperator =
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'contains'
+  | 'in'
+  | 'exists';
+
+export interface AutoPilotRuleConditionRecord {
+  id?: string;
+  field_path: string;
+  operator: AutomationConditionOperator;
+  comparison_value: unknown;
+  logical_group: 'AND' | 'OR';
+  sort_order: number;
+}
+
+export interface AutoPilotRuleActionSpec {
+  action_type: AutoPilotActionType;
+  config?: Record<string, unknown>;
+}
+
+export interface AutoPilotRuleRecord {
+  id: string;
+  organization_id: string;
+  website_id: string | null;
+  name: string;
+  description: string;
+  template_key: string | null;
+  engine_scope: AutomationEngineScope;
+  trigger_type: AutomationTriggerType;
+  trigger_config: Record<string, unknown>;
+  actions_json: AutoPilotRuleActionSpec[];
+  conditions: AutoPilotRuleConditionRecord[];
+  frequency: 'realtime' | 'hourly' | 'daily' | 'weekly' | 'manual';
+  priority: number;
+  requires_approval: boolean;
+  max_executions_per_day: number;
+  cooldown_minutes: number;
+  status: 'active' | 'paused' | 'disabled';
+  last_evaluated_at: string | null;
+  last_triggered_at: string | null;
+  execution_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutomationMonitoringEventRecord {
+  id: string;
+  organization_id: string;
+  website_id: string;
+  engine: AutomationEngineScope;
+  event_type: string;
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
+  entity_type: string | null;
+  entity_id: string | null;
+  title: string;
+  summary: string;
+  evidence_json: Record<string, unknown>;
+  dedupe_key: string | null;
+  detected_at: string;
+}
+
+export interface AutomationApprovalRecord {
+  id: string;
+  autopilot_action_id: string;
+  decision: 'submitted' | 'approved' | 'rejected' | 'changes_requested' | 'cancelled';
+  reason: string | null;
+  proposed_diff_snapshot: unknown[];
+  evidence_snapshot: unknown[];
+  actor_user_id: string | null;
+  actor_role: string | null;
+  created_at: string;
+}
+
+export interface BackgroundJobAttemptRecord {
+  id: string;
+  job_id: string;
+  attempt_number: number;
+  worker_id: string | null;
+  status: 'started' | 'completed' | 'failed' | 'lease_expired' | 'cancelled';
+  error_message: string | null;
+  started_at: string;
+  finished_at: string | null;
+  duration_ms: number | null;
+}
+
+export interface BackgroundJobRecord {
+  id: string;
+  organization_id: string | null;
+  website_id: string | null;
+  rule_id: string | null;
+  job_type: string;
+  payload: Record<string, unknown>;
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'dead_letter';
+  priority: number;
+  attempts: number;
+  max_attempts: number;
+  locked_by: string | null;
+  locked_at: string | null;
+  lease_expires_at: string | null;
+  heartbeat_at: string | null;
+  run_after: string;
+  started_at: string | null;
+  completed_at: string | null;
+  dead_lettered_at: string | null;
+  cancelled_at: string | null;
+  last_error: string | null;
+  idempotency_key: string | null;
+  created_at: string;
+  updated_at: string;
+  recent_attempts?: BackgroundJobAttemptRecord[];
+}
+
+export interface GlobalKillSwitchState {
+  organizationKillSwitchActive: boolean;
+  organizationKillSwitchReason: string | null;
+  organizationKillSwitchAt: string | null;
+  organizationGlobalEnabled: boolean;
+  websiteEmergencyStopActive: boolean;
+  websiteEmergencyStopReason: string | null;
+  websiteEmergencyStopAt: string | null;
+  effectiveKillSwitchActive: boolean;
+}
+
+export interface AutomationInsightsSummary {
+  measuredMetrics: {
+    totalActions: number;
+    completedActions: number;
+    failedActions: number;
+    pendingApprovals: number;
+    activeRulesCount: number;
+    totalRulesCount: number;
+    totalMonitoringEvents: number;
+    queuedJobsCount: number;
+    runningJobsCount: number;
+    deadLetterJobsCount: number;
+    failedJobsCount: number;
+  };
+  estimatedImpact: {
+    estimatedMinutesSaved: number;
+    isEstimate: true;
+    methodologyNote: string;
+  };
+  actionsByEngine: Array<{ engine: string; count: number; completed: number; failed: number }>;
+  runsOverTime: Array<{ date: string; succeeded: number; failed: number }>;
+  commonIssuesDetected: Array<{ title: string; engine: string; severity: string; count: number }>;
+  latestEvents: AutomationMonitoringEventRecord[];
+}
 

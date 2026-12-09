@@ -1,67 +1,69 @@
 import { getServerEnv } from '@/src/lib/env';
+import { AnthropicProvider } from './anthropicProvider';
 import { GeminiAiProvider } from './geminiProvider';
-import {
-  AiProviderError,
-  type AiProviderAdapter,
-  type SupportedAiProviderId,
-} from './types';
-
-class UnavailableFutureProvider implements AiProviderAdapter {
-  public readonly id: SupportedAiProviderId;
-  public readonly displayName: string;
-
-  constructor(id: 'openai' | 'anthropic', displayName: string) {
-    this.id = id;
-    this.displayName = displayName;
-  }
-
-  public isConfigured(): boolean {
-    return false;
-  }
-
-  public getDefaultModel(): string {
-    return 'unavailable';
-  }
-
-  public async generateText(): Promise<never> {
-    throw new AiProviderError({
-      message: `${this.displayName} provider adapter is not active yet. Select Gemini to run live AI analysis.`,
-      code: 'PROVIDER_NOT_CONFIGURED',
-      statusCode: 501,
-      provider: this.id,
-      retryable: false,
-    });
-  }
-
-  public async generateStructured<T>(): Promise<never> {
-    throw new AiProviderError({
-      message: `${this.displayName} provider adapter is not active yet. Select Gemini to run live AI analysis.`,
-      code: 'PROVIDER_NOT_CONFIGURED',
-      statusCode: 501,
-      provider: this.id,
-      retryable: false,
-    });
-  }
-}
+import { OpenAiProvider } from './openaiProvider';
+import { PerplexityProvider } from './perplexityProvider';
+import type { AiProviderAdapter, SupportedAiProviderId } from './types';
 
 export interface ProviderDescriptor {
   id: SupportedAiProviderId;
+  dbProvider: 'gemini' | 'chatgpt' | 'claude' | 'perplexity';
   displayName: string;
   available: boolean;
   configured: boolean;
+  statusLabel: 'Connected' | 'Not connected';
   defaultModel: string;
+  requiredEnvVars: string[];
+  capabilities: {
+    textGeneration: boolean;
+    structuredJson: boolean;
+    groundedCitations: boolean;
+  };
   note: string;
+}
+
+export function mapAdapterProviderToDbProvider(
+  providerId: SupportedAiProviderId
+): 'gemini' | 'chatgpt' | 'claude' | 'perplexity' {
+  switch (providerId) {
+    case 'openai':
+      return 'chatgpt';
+    case 'anthropic':
+      return 'claude';
+    case 'perplexity':
+      return 'perplexity';
+    case 'gemini':
+    default:
+      return 'gemini';
+  }
+}
+
+export function mapDbProviderToAdapterProvider(raw: string): SupportedAiProviderId {
+  switch (raw.toLowerCase()) {
+    case 'chatgpt':
+    case 'openai':
+      return 'openai';
+    case 'claude':
+    case 'anthropic':
+      return 'anthropic';
+    case 'perplexity':
+      return 'perplexity';
+    case 'gemini':
+    default:
+      return 'gemini';
+  }
 }
 
 export function getAiProvider(providerId?: SupportedAiProviderId): AiProviderAdapter {
   const target = providerId ?? getServerEnv().AI_PROVIDER ?? 'gemini';
   switch (target) {
-    case 'gemini':
-      return new GeminiAiProvider();
     case 'openai':
-      return new UnavailableFutureProvider('openai', 'OpenAI');
+      return new OpenAiProvider();
     case 'anthropic':
-      return new UnavailableFutureProvider('anthropic', 'Anthropic Claude');
+      return new AnthropicProvider();
+    case 'perplexity':
+      return new PerplexityProvider();
+    case 'gemini':
     default:
       return new GeminiAiProvider();
   }
@@ -69,32 +71,82 @@ export function getAiProvider(providerId?: SupportedAiProviderId): AiProviderAda
 
 export function listAiProviders(): ProviderDescriptor[] {
   const gemini = new GeminiAiProvider();
+  const openai = new OpenAiProvider();
+  const anthropic = new AnthropicProvider();
+  const perplexity = new PerplexityProvider();
+
   return [
     {
       id: 'gemini',
+      dbProvider: 'gemini',
       displayName: 'Google Gemini',
       available: true,
       configured: gemini.isConfigured(),
+      statusLabel: gemini.isConfigured() ? 'Connected' : 'Not connected',
       defaultModel: gemini.getDefaultModel(),
+      requiredEnvVars: ['GEMINI_API_KEY'],
+      capabilities: {
+        textGeneration: true,
+        structuredJson: true,
+        groundedCitations: true,
+      },
       note: gemini.isConfigured()
-        ? 'Active server-side AI provider with optional Google Search grounding.'
-        : 'Requires GEMINI_API_KEY configured in server environment.',
+        ? 'Connected via server GEMINI_API_KEY with optional Google Search grounding.'
+        : 'Add GEMINI_API_KEY to Vercel / server environment variables to connect Google Gemini.',
     },
     {
       id: 'openai',
+      dbProvider: 'chatgpt',
       displayName: 'OpenAI (ChatGPT)',
-      available: false,
-      configured: false,
-      defaultModel: 'unavailable',
-      note: 'Adapter planned; not connected in this deployment.',
+      available: true,
+      configured: openai.isConfigured(),
+      statusLabel: openai.isConfigured() ? 'Connected' : 'Not connected',
+      defaultModel: openai.getDefaultModel(),
+      requiredEnvVars: ['OPENAI_API_KEY'],
+      capabilities: {
+        textGeneration: true,
+        structuredJson: true,
+        groundedCitations: false,
+      },
+      note: openai.isConfigured()
+        ? 'Connected via server OPENAI_API_KEY.'
+        : 'Add OPENAI_API_KEY to Vercel / server environment variables to connect OpenAI.',
     },
     {
       id: 'anthropic',
+      dbProvider: 'claude',
       displayName: 'Anthropic (Claude)',
-      available: false,
-      configured: false,
-      defaultModel: 'unavailable',
-      note: 'Adapter planned; not connected in this deployment.',
+      available: true,
+      configured: anthropic.isConfigured(),
+      statusLabel: anthropic.isConfigured() ? 'Connected' : 'Not connected',
+      defaultModel: anthropic.getDefaultModel(),
+      requiredEnvVars: ['ANTHROPIC_API_KEY'],
+      capabilities: {
+        textGeneration: true,
+        structuredJson: true,
+        groundedCitations: false,
+      },
+      note: anthropic.isConfigured()
+        ? 'Connected via server ANTHROPIC_API_KEY.'
+        : 'Add ANTHROPIC_API_KEY to Vercel / server environment variables to connect Anthropic Claude.',
+    },
+    {
+      id: 'perplexity',
+      dbProvider: 'perplexity',
+      displayName: 'Perplexity (Sonar)',
+      available: true,
+      configured: perplexity.isConfigured(),
+      statusLabel: perplexity.isConfigured() ? 'Connected' : 'Not connected',
+      defaultModel: perplexity.getDefaultModel(),
+      requiredEnvVars: ['PERPLEXITY_API_KEY'],
+      capabilities: {
+        textGeneration: true,
+        structuredJson: true,
+        groundedCitations: true,
+      },
+      note: perplexity.isConfigured()
+        ? 'Connected via server PERPLEXITY_API_KEY with native citation extraction.'
+        : 'Add PERPLEXITY_API_KEY to Vercel / server environment variables to connect Perplexity.',
     },
   ];
 }

@@ -50,6 +50,9 @@ import { BillingView } from './workspace/BillingView';
 import { DeveloperApiView } from './workspace/DeveloperApiView';
 import { NotificationsView } from './workspace/NotificationsView';
 import { SettingsView } from './workspace/SettingsView';
+import { InteractivePlaygroundView } from './playground/InteractivePlaygroundView';
+import { VisualAutomationMapView } from './playground/VisualAutomationMapView';
+import type { PlaygroundModuleId } from './playground/playgroundData';
 
 interface DashboardShellProps {
   workspace: WorkspaceLoadResult;
@@ -118,6 +121,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   );
   const [studioTopic, setStudioTopic] = useState<string | undefined>(undefined);
   const [studioDraftId, setStudioDraftId] = useState<string | undefined>(undefined);
+  const [playgroundInitialModule, setPlaygroundInitialModule] =
+    useState<PlaygroundModuleId>('website-audit');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -767,6 +772,26 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                 router.push('/onboarding');
               }}
               onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'playground' && (
+            <InteractivePlaygroundView
+              initialModule={playgroundInitialModule}
+              onOpenAutomationMap={() => handleNavigate('automation-map')}
+              onOpenLiveWorkspace={() => handleNavigate('overview')}
+            />
+          )}
+
+          {activeSection === 'automation-map' && (
+            <VisualAutomationMapView
+              websiteId={isReadOnlySample ? undefined : selectedSite?.id}
+              websiteDomain={selectedSite?.domain}
+              onOpenPlaygroundModule={(modId) => {
+                setPlaygroundInitialModule(modId);
+                handleNavigate('playground');
+              }}
+              onOpenDashboardSection={(sec) => handleNavigate(sec)}
             />
           )}
         </main>

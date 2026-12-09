@@ -121,6 +121,9 @@ export async function POST(request: NextRequest) {
           competitors_json: Array.isArray(p.competitors_json) ? (p.competitors_json as string[]) : null,
         })),
         providerId: (typeof payload.provider === 'string' ? payload.provider : 'gemini') as SupportedAiProviderId,
+        providers: Array.isArray(payload.providers)
+          ? (payload.providers as SupportedAiProviderId[])
+          : undefined,
         modelId: typeof payload.model_id === 'string' ? payload.model_id : undefined,
         enableGrounding: typeof payload.enable_grounding === 'boolean' ? payload.enable_grounding : true,
         country: typeof payload.country === 'string' ? payload.country : 'IN',

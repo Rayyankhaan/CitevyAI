@@ -44,6 +44,11 @@ const MANAGE_NAV: { id: NavSectionId; label: string; icon: FigmaIconName }[] = [
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
+const EXPLORE_NAV: { id: NavSectionId; label: string; icon: FigmaIconName }[] = [
+  { id: 'playground', label: 'Interactive Playground', icon: 'spark' },
+  { id: 'automation-map', label: 'Visual Automation Map', icon: 'code' },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeSection,
   onSelectSection,
@@ -182,6 +187,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </small>
             )}
             {MANAGE_NAV.map((item) => renderNavButton(item, isCollapsed, isMobile))}
+
+            {!isCollapsed && (
+              <small className="px-2.5 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted-2)]">
+                Sandbox &amp; Architecture
+              </small>
+            )}
+            {EXPLORE_NAV.map((item) => renderNavButton(item, isCollapsed, isMobile))}
+
             {user.isPlatformAdmin &&
               renderNavButton(
                 { id: 'admin', label: 'Platform Admin', icon: 'shield' },

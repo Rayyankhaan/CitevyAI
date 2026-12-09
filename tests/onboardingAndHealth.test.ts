@@ -389,6 +389,9 @@ describe('Onboarding Diagnostics, RPC Error Handling & Environment Health', () =
     expect(healthJson.environment.serverSideConfiguration).toEqual({
       SUPABASE_SERVICE_ROLE_KEY: true,
       GEMINI_API_KEY: true,
+      OPENAI_API_KEY: false,
+      ANTHROPIC_API_KEY: false,
+      PERPLEXITY_API_KEY: false,
       INTEGRATION_ENCRYPTION_KEY: true,
       CRON_SECRET: true,
     });

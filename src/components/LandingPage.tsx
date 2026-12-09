@@ -133,6 +133,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#pricing" className="hover:text-[#f8fafc] transition-colors">
               Pricing
             </a>
+            <a href="/playground" className="text-[#8da6ff] hover:text-[#f8fafc] transition-colors">
+              Playground
+            </a>
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
@@ -194,6 +197,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 <span>Explore Sample Preview</span>
               </button>
+              <a
+                href="/playground"
+                className="h-[44px] px-4 rounded-[10px] inline-flex items-center gap-2 text-[13px] font-medium text-[#8da6ff] hover:text-[#f8fafc] transition-colors"
+              >
+                <span>Interactive Playground &amp; Map</span>
+                <FigmaIcon name="arrow" size={14} />
+              </a>
             </div>
 
             <div className="mt-8 flex items-center gap-3.5 text-[12px] text-[#7f8ba0]">

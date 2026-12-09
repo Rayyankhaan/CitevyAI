@@ -1,7 +1,7 @@
 import type { Schema } from '@google/genai';
 import type { z } from 'zod';
 
-export type SupportedAiProviderId = 'gemini' | 'openai' | 'anthropic';
+export type SupportedAiProviderId = 'gemini' | 'openai' | 'anthropic' | 'perplexity';
 
 export type AiFeatureCategory =
   | 'visibility_sampling'
@@ -14,7 +14,13 @@ export type AiFeatureCategory =
   | 'landing_audit'
   | 'landing_optimization'
   | 'keyword_intent_classification'
-  | 'keyword_opportunity_synthesis';
+  | 'keyword_opportunity_synthesis'
+  | 'prompt_suggestion'
+  | 'citation_opportunity_generation'
+  | 'content_strategy'
+  | 'content_brief'
+  | 'content_rewrite'
+  | 'content_optimization';
 
 export interface GroundedCitationSource {
   url: string;
@@ -51,6 +57,9 @@ export interface AiTextGenerationResult {
   groundingUsed: boolean;
   groundedSources: GroundedCitationSource[];
   usage: AiUsageMetrics;
+  requestId?: string | null;
+  timestamp?: string;
+  provenanceLabel?: string;
 }
 
 export interface AiStructuredGenerationResult<T> extends AiTextGenerationResult {

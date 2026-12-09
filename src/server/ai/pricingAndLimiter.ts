@@ -12,7 +12,16 @@ const MODEL_PRICING_PER_1M: Record<string, { inputUsd: number; outputUsd: number
   'gemini-3.1-pro-preview': { inputUsd: 1.25, outputUsd: 5.00 },
   'gemini-2.5-flash': { inputUsd: 0.15, outputUsd: 0.60 },
   'gemini-2.5-pro': { inputUsd: 1.25, outputUsd: 5.00 },
+  'gpt-4o-mini': { inputUsd: 0.15, outputUsd: 0.60 },
+  'gpt-4o': { inputUsd: 2.50, outputUsd: 10.00 },
+  'gpt-4.1-mini': { inputUsd: 0.40, outputUsd: 1.60 },
+  'claude-3-5-sonnet-latest': { inputUsd: 3.00, outputUsd: 15.00 },
+  'claude-3-5-haiku-latest': { inputUsd: 0.80, outputUsd: 4.00 },
+  sonar: { inputUsd: 1.00, outputUsd: 1.00 },
+  'sonar-pro': { inputUsd: 3.00, outputUsd: 15.00 },
 };
+
+export const MAX_PROMPTS_PER_VISIBILITY_RUN = 25;
 
 export function estimateTokenCostUsd(
   modelId: string,

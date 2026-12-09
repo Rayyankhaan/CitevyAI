@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { contentUpdateSchema } from '@/src/lib/validation/schemas';
 import { requireAuthenticatedSession } from '@/src/server/authContext';
 import {
+  autosaveContentDraft,
   duplicateContentDraft,
   getContentDraftWithVersions,
   updateContentDraft,
@@ -63,7 +64,6 @@ export async function PATCH(
 
   const { supabase, user } = sessionRes.ctx;
 
-  // Verify draft exists & caller is at least editor in owning org
   const { data: existing } = await supabase
     .from('content_drafts')
     .select('id, organization_id')
@@ -82,11 +82,24 @@ export async function PATCH(
     .eq('status', 'active')
     .maybeSingle();
 
-  if (!member || !['owner', 'admin', 'editor'].includes(String(member.role))) {
+  if (!member || !['owner', 'admin', 'manager', 'editor'].includes(String(member.role))) {
     return NextResponse.json({ error: 'Insufficient role permissions.' }, { status: 403 });
   }
 
   try {
+    if (parsed.data.action === 'autosave') {
+      const updated = await autosaveContentDraft({
+        supabase,
+        draftId: id,
+        userId: user.id,
+        title: parsed.data.title,
+        body: parsed.data.body,
+        targetUrl: parsed.data.targetUrl,
+        targetKeyword: parsed.data.targetKeyword,
+      });
+      return NextResponse.json({ draft: updated, autosaved: true }, { status: 200 });
+    }
+
     if (parsed.data.action === 'duplicate') {
       const created = await duplicateContentDraft({ supabase, draftId: id, userId: user.id });
       return NextResponse.json({ draft: created }, { status: 201 });
@@ -112,6 +125,7 @@ export async function PATCH(
         body: String(versionRow.body),
         metadataJson: (versionRow.metadata_json ?? {}) as Record<string, unknown>,
         changeNote: `Restored from v${versionRow.version_number}`,
+        sourceAction: 'restore',
       });
       return NextResponse.json({ draft: restored }, { status: 200 });
     }
@@ -123,7 +137,11 @@ export async function PATCH(
       title: parsed.data.title,
       body: parsed.data.body,
       targetUrl: parsed.data.targetUrl,
+      targetKeyword: parsed.data.targetKeyword,
       status: parsed.data.status,
+      briefId: parsed.data.briefId,
+      campaignId: parsed.data.campaignId,
+      assigneeUserId: parsed.data.assigneeUserId,
       changeNote: parsed.data.changeNote,
     });
     return NextResponse.json({ draft: updated }, { status: 200 });

@@ -33,6 +33,8 @@ export const COMMAND_ITEMS: CommandItem[] = [
   { id: 'notifications', label: 'Notification Center', group: 'Manage', icon: 'bell' },
   { id: 'billing', label: 'Billing', group: 'Manage', icon: 'bolt' },
   { id: 'settings', label: 'Settings', group: 'Manage', icon: 'settings' },
+  { id: 'playground', label: 'Interactive Playground (Simulated)', group: 'Workspace', icon: 'spark' },
+  { id: 'automation-map', label: 'Visual Automation Map (11 Nodes)', group: 'Workspace', icon: 'code' },
   { id: 'admin', label: 'Platform Admin', group: 'Manage', icon: 'shield' },
 ];
 

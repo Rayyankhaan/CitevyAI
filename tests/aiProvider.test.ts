@@ -138,7 +138,7 @@ describe('Modular AI Provider Layer (Gemini + Registry)', () => {
     ]);
   });
 
-  it('extracts deduplicated grounded sources and marks OpenAI/Anthropic unavailable', async () => {
+  it('extracts deduplicated grounded sources and exposes optional server adapters as unconfigured without keys', async () => {
     const sources = extractGroundedSources({
       candidates: [
         {
@@ -159,9 +159,17 @@ describe('Modular AI Provider Layer (Gemini + Registry)', () => {
     expect(openai.isConfigured()).toBe(false);
     await expect(openai.generateText({ prompt: 'Test' })).rejects.toBeInstanceOf(AiProviderError);
 
+    const perplexity = getAiProvider('perplexity');
+    expect(perplexity.isConfigured()).toBe(false);
+    await expect(perplexity.generateText({ prompt: 'Test' })).rejects.toBeInstanceOf(AiProviderError);
+
     const list = listAiProviders();
     expect(list.find((p) => p.id === 'gemini')?.available).toBe(true);
-    expect(list.find((p) => p.id === 'openai')?.available).toBe(false);
-    expect(list.find((p) => p.id === 'anthropic')?.available).toBe(false);
+    expect(list.find((p) => p.id === 'openai')?.available).toBe(true);
+    expect(list.find((p) => p.id === 'openai')?.configured).toBe(false);
+    expect(list.find((p) => p.id === 'anthropic')?.available).toBe(true);
+    expect(list.find((p) => p.id === 'anthropic')?.configured).toBe(false);
+    expect(list.find((p) => p.id === 'perplexity')?.available).toBe(true);
+    expect(list.find((p) => p.id === 'perplexity')?.configured).toBe(false);
   });
 });

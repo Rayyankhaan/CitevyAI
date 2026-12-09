@@ -293,6 +293,10 @@ export class GeminiAiProvider implements AiProviderAdapter {
     const completionTokens = Number(response.usageMetadata?.candidatesTokenCount ?? 0);
     const totalTokens = Number(response.usageMetadata?.totalTokenCount ?? promptTokens + completionTokens);
     const groundedSources = enableGrounding ? extractGroundedSources(response) : [];
+    const responseId =
+      typeof (response as { responseId?: unknown }).responseId === 'string'
+        ? (response as { responseId: string }).responseId
+        : null;
 
     return {
       provider: 'gemini',
@@ -300,6 +304,12 @@ export class GeminiAiProvider implements AiProviderAdapter {
       text,
       groundingUsed: enableGrounding && groundedSources.length > 0,
       groundedSources,
+      requestId: responseId,
+      timestamp: new Date().toISOString(),
+      provenanceLabel:
+        enableGrounding && groundedSources.length > 0
+          ? 'Google Gemini API with Google Search grounding'
+          : 'Direct Google Gemini API response (distinct from consumer Gemini web UI)',
       usage: {
         promptTokens,
         completionTokens,

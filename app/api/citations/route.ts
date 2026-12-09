@@ -20,6 +20,11 @@ const citationQuerySchema = z.object({
     .enum(['all', 'official_site', 'editorial', 'directory', 'social_community', 'docs', 'news', 'unknown'])
     .optional()
     .default('all'),
+  provider: z.string().trim().max(40).optional().default('all'),
+  competitor: z.string().trim().max(120).optional().default('all'),
+  topic: z.string().trim().max(120).optional().default('all'),
+  dateFrom: z.string().trim().max(30).optional().default(''),
+  dateTo: z.string().trim().max(30).optional().default(''),
   search: z.string().trim().max(150).optional().default(''),
 });
 
@@ -28,6 +33,11 @@ export async function GET(request: NextRequest) {
     websiteId: request.nextUrl.searchParams.get('websiteId') ?? '',
     provenanceType: request.nextUrl.searchParams.get('provenanceType') ?? 'all',
     sourceType: request.nextUrl.searchParams.get('sourceType') ?? 'all',
+    provider: request.nextUrl.searchParams.get('provider') ?? 'all',
+    competitor: request.nextUrl.searchParams.get('competitor') ?? 'all',
+    topic: request.nextUrl.searchParams.get('topic') ?? 'all',
+    dateFrom: request.nextUrl.searchParams.get('dateFrom') ?? '',
+    dateTo: request.nextUrl.searchParams.get('dateTo') ?? '',
     search: request.nextUrl.searchParams.get('search') ?? '',
   });
 
@@ -47,6 +57,11 @@ export async function GET(request: NextRequest) {
       websiteId: parsed.data.websiteId,
       provenanceFilter: parsed.data.provenanceType as CitationProvenanceType | 'all',
       sourceTypeFilter: parsed.data.sourceType as SourceCategoryType | 'all',
+      providerFilter: parsed.data.provider,
+      competitorFilter: parsed.data.competitor,
+      topicFilter: parsed.data.topic,
+      dateFrom: parsed.data.dateFrom || undefined,
+      dateTo: parsed.data.dateTo || undefined,
       search: parsed.data.search,
     });
     return NextResponse.json(overview, { status: 200 });

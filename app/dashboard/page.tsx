@@ -33,6 +33,8 @@ const VALID_SECTIONS = new Set<NavSectionId>([
   'notifications',
   'billing',
   'settings',
+  'playground',
+  'automation-map',
   'admin',
 ]);
 

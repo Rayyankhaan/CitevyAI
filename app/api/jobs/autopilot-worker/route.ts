@@ -2,11 +2,7 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerEnv } from '@/src/lib/env';
 import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
-import type { OrgRole } from '@/src/server/authContext';
-import { executeAutoPilotAction } from '@/src/server/autopilot/executionService';
-import { getOrInitSafetyPolicy } from '@/src/server/autopilot/safetyService';
-import { verifyAutoPilotAction } from '@/src/server/autopilot/verificationAndRollbackService';
-import { serverLog } from '@/src/server/logger';
+import { claimAndProcessJobs, PHASE5_WORKER_JOB_TYPES } from '@/src/server/autopilot/jobQueueService';
 
 function isValidCronBearer(authHeader: string | null, expectedSecret: string): boolean {
   if (!authHeader || !expectedSecret) return false;
@@ -35,99 +31,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: queuedJobs, error } = await admin
-    .from('background_jobs')
-    .select('id, organization_id, website_id, job_type, payload, attempts')
-    .in('job_type', ['autopilot_execute', 'autopilot_verify'])
-    .eq('status', 'queued')
-    .lte('run_after', new Date().toISOString())
-    .order('created_at', { ascending: true })
-    .limit(5);
+  const workerId = `worker-${crypto.randomUUID().slice(0, 8)}`;
+  const sweep = await claimAndProcessJobs({
+    supabase: admin,
+    workerId,
+    jobTypes: [...PHASE5_WORKER_JOB_TYPES],
+    limit: 10,
+    leaseSeconds: 120,
+  });
 
-  if (error) {
-    return NextResponse.json({ error: 'Failed polling AutoPilot background jobs.' }, { status: 500 });
-  }
-
-  let processed = 0;
-  let skippedEmergencyStop = 0;
-
-  for (const job of queuedJobs ?? []) {
-    if (!job.organization_id || !job.website_id) continue;
-    const payload = (job.payload ?? {}) as Record<string, unknown>;
-    const actionId = typeof payload.action_id === 'string' ? payload.action_id : '';
-    const actorUserId = typeof payload.actor_user_id === 'string' ? payload.actor_user_id : '';
-    const actorRole = (typeof payload.actor_role === 'string' ? payload.actor_role : 'editor') as OrgRole;
-    const idempotencyKey =
-      typeof payload.idempotency_key === 'string' ? payload.idempotency_key : `worker-${job.id}`;
-
-    if (!actionId || !actorUserId) {
-      await admin
-        .from('background_jobs')
-        .update({ status: 'failed', last_error: 'Missing action_id or actor_user_id in payload.' })
-        .eq('id', job.id);
-      continue;
-    }
-
-    const safetyPolicy = await getOrInitSafetyPolicy(
-      admin,
-      String(job.organization_id),
-      String(job.website_id)
-    );
-
-    if (safetyPolicy.emergency_stop_active) {
-      skippedEmergencyStop += 1;
-      await admin
-        .from('background_jobs')
-        .update({
-          status: 'failed',
-          last_error: 'Aborted by AutoPilot Emergency Stop.',
-        })
-        .eq('id', job.id);
-      continue;
-    }
-
-    await admin
-      .from('background_jobs')
-      .update({ status: 'running', attempts: Number(job.attempts ?? 0) + 1 })
-      .eq('id', job.id);
-
-    if (job.job_type === 'autopilot_execute') {
-      const execRes = await executeAutoPilotAction({
-        supabase: admin,
-        actionId,
-        actorUserId,
-        actorRole,
-        idempotencyKey,
-        allowOverlap: Boolean(payload.allow_overlap),
-      });
-
-      await admin
-        .from('background_jobs')
-        .update({
-          status: execRes.ok ? 'completed' : 'failed',
-          last_error: execRes.ok ? null : execRes.error,
-        })
-        .eq('id', job.id);
-    } else if (job.job_type === 'autopilot_verify') {
-      const verifyRes = await verifyAutoPilotAction({
-        supabase: admin,
-        actionId,
-        actorUserId,
-        actorRole,
-      });
-
-      await admin
-        .from('background_jobs')
-        .update({
-          status: verifyRes.ok ? 'completed' : 'failed',
-          last_error: verifyRes.ok ? null : verifyRes.error,
-        })
-        .eq('id', job.id);
-    }
-
-    processed += 1;
-  }
-
-  serverLog('info', 'worker.autopilot_sweep_completed', { processed, skippedEmergencyStop });
-  return NextResponse.json({ ok: true, processed, skippedEmergencyStop }, { status: 200 });
+  return NextResponse.json(
+    {
+      ok: true,
+      workerId,
+      processed: sweep.processed,
+      succeeded: sweep.succeeded,
+      failed: sweep.failed,
+      deadLettered: sweep.deadLettered,
+      skippedEmergencyStop: sweep.skippedKillSwitch,
+    },
+    { status: 200 }
+  );
 }

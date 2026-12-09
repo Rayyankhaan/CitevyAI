@@ -4,8 +4,13 @@ import { aiErrorToResponse } from '@/src/server/ai/httpError';
 import {
   assertOrgMonthlyAiQuota,
   checkAndConsumeOrgAiRateLimit,
+  MAX_PROMPTS_PER_VISIBILITY_RUN,
 } from '@/src/server/ai/pricingAndLimiter';
-import { getAiProvider } from '@/src/server/ai/providerRegistry';
+import {
+  getAiProvider,
+  mapAdapterProviderToDbProvider,
+} from '@/src/server/ai/providerRegistry';
+import type { SupportedAiProviderId } from '@/src/server/ai/types';
 import { createUserScopedTokenClient, requireWebsiteAccess } from '@/src/server/authContext';
 import { VISIBILITY_METHODOLOGY_VERSION } from '@/src/server/geo/mentionAnalyzer';
 import { executeVisibilitySamplingRun } from '@/src/server/geo/visibilityRunner';
@@ -29,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const access = await requireWebsiteAccess({
     websiteId: parsed.data.websiteId,
-    allowedRoles: ['owner', 'admin', 'editor'],
+    allowedRoles: ['owner', 'admin', 'manager', 'editor'],
   });
   if (!access.ok) return access.response;
 
@@ -38,12 +43,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Session access token unavailable. Sign in again.' }, { status: 401 });
   }
 
-  const provider = getAiProvider(parsed.data.provider);
-  if (!provider.isConfigured()) {
+  const requestedProviders: SupportedAiProviderId[] = Array.from(
+    new Set(
+      parsed.data.providers && parsed.data.providers.length > 0
+        ? parsed.data.providers
+        : [parsed.data.provider]
+    )
+  );
+
+  const configuredProviders = requestedProviders.filter((id) => getAiProvider(id).isConfigured());
+  const unconfiguredProviders = requestedProviders.filter((id) => !getAiProvider(id).isConfigured());
+
+  if (configuredProviders.length === 0) {
+    const first = getAiProvider(requestedProviders[0]);
     return NextResponse.json(
       {
-        error: `${provider.displayName} is not configured on this server. Add GEMINI_API_KEY in server environment variables or choose an active provider.`,
+        error: `${first.displayName} is not configured on this server. Add its server API key in environment variables or connect an available provider.`,
         code: 'PROVIDER_NOT_CONFIGURED',
+        unconfiguredProviders,
       },
       { status: 503 }
     );
@@ -57,7 +74,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Load prompts to run
   let promptsQuery = supabase
     .from('tracked_prompts')
     .select('id, prompt_text, topic, country, language, target_brand, competitors_json')
@@ -70,7 +86,7 @@ export async function POST(request: NextRequest) {
   }
 
   const [{ data: prompts, error: promptsErr }, { data: competitors }] = await Promise.all([
-    promptsQuery.limit(25),
+    promptsQuery.limit(MAX_PROMPTS_PER_VISIBILITY_RUN),
     supabase.from('competitors').select('domain').eq('website_id', website.id),
   ]);
 
@@ -86,6 +102,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const totalPlannedExecutions = activePrompts.length * configuredProviders.length;
+
   try {
     await assertOrgMonthlyAiQuota({
       supabase,
@@ -93,15 +111,19 @@ export async function POST(request: NextRequest) {
       planId: organization.plan_id,
       promptsLimit: organization.prompts_limit,
       metric: 'ai_prompts',
-      requestedUnits: activePrompts.length,
-      provider: provider.id,
+      requestedUnits: totalPlannedExecutions,
+      provider: configuredProviders[0],
     });
   } catch (err) {
     return aiErrorToResponse(err);
   }
 
   const defaultCompetitors = (competitors ?? []).map((c) => String(c.domain));
-  const modelId = parsed.data.modelId || provider.getDefaultModel();
+  const primaryProvider = getAiProvider(configuredProviders[0]);
+  const modelId =
+    configuredProviders.length === 1 && parsed.data.modelId
+      ? parsed.data.modelId
+      : primaryProvider.getDefaultModel();
 
   // Prevent duplicate active AI visibility runs on the same website
   const { data: activeRuns } = await supabase
@@ -133,25 +155,36 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const dbProviderLabel =
+    configuredProviders.length > 1
+      ? 'multi'
+      : mapAdapterProviderToDbProvider(configuredProviders[0]);
+
   const { data: runRow, error: runErr } = await supabase
     .from('ai_visibility_runs')
     .insert({
       organization_id: organization.id,
       website_id: website.id,
       prompt_id: activePrompts[0].id,
-      provider: provider.id === 'openai' ? 'chatgpt' : provider.id === 'anthropic' ? 'claude' : 'gemini',
-      model_id: modelId,
+      provider: dbProviderLabel,
+      providers_json: configuredProviders,
+      model_id: configuredProviders.length > 1 ? 'multi-provider' : modelId,
       status: 'queued',
       country: parsed.data.country,
       language: parsed.data.language,
       grounding_enabled: parsed.data.enableGrounding,
-      total_prompts: activePrompts.length,
+      total_prompts: totalPlannedExecutions,
       completed_prompts: 0,
       failed_prompts: 0,
       mention_status: 'Not Cited',
       sentiment: 'Neutral',
       methodology_version: VISIBILITY_METHODOLOGY_VERSION,
       triggered_by: user.id,
+      request_metadata_json: {
+        requestedProviders,
+        configuredProviders,
+        skippedUnconfiguredProviders: unconfiguredProviders,
+      },
     })
     .select('id, status, total_prompts, run_at')
     .single();
@@ -180,7 +213,8 @@ export async function POST(request: NextRequest) {
       status: 'queued',
       payload: {
         run_id: runRow.id,
-        provider: provider.id,
+        provider: configuredProviders[0],
+        providers: configuredProviders,
         model_id: modelId,
         enable_grounding: parsed.data.enableGrounding,
         country: parsed.data.country,
@@ -217,7 +251,8 @@ export async function POST(request: NextRequest) {
           ? (p.competitors_json as string[])
           : null,
       })),
-      providerId: provider.id,
+      providerId: configuredProviders[0],
+      providers: configuredProviders,
       modelId,
       enableGrounding: parsed.data.enableGrounding,
       country: parsed.data.country,
@@ -229,7 +264,7 @@ export async function POST(request: NextRequest) {
     runId: runRow.id,
     websiteId: website.id,
     promptCount: activePrompts.length,
-    provider: provider.id,
+    providers: configuredProviders,
   });
 
   return NextResponse.json(
@@ -237,7 +272,9 @@ export async function POST(request: NextRequest) {
       ok: true,
       runId: runRow.id,
       status: 'queued',
-      totalPrompts: activePrompts.length,
+      totalPrompts: totalPlannedExecutions,
+      providers: configuredProviders,
+      skippedUnconfiguredProviders: unconfiguredProviders,
       methodologyVersion: VISIBILITY_METHODOLOGY_VERSION,
     },
     { status: 202 }

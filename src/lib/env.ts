@@ -13,7 +13,7 @@ const min10SecretSchema = z.string().trim().min(10);
 const min32SecretSchema = z.string().trim().min(32);
 const min16SecretSchema = z.string().trim().min(16);
 
-const aiProviderSchema = z.enum(['gemini', 'openai', 'anthropic']);
+const aiProviderSchema = z.enum(['gemini', 'openai', 'anthropic', 'perplexity']);
 const booleanStringSchema = z.enum(['true', 'false']);
 const emailProviderSchema = z.enum(['none', 'resend', 'postmark', 'webhook']);
 
@@ -55,6 +55,16 @@ export function getServerEnv() {
   return {
     SUPABASE_SERVICE_ROLE_KEY: parseField(process.env.SUPABASE_SERVICE_ROLE_KEY, min20SecretSchema, ''),
     GEMINI_API_KEY: parseField(process.env.GEMINI_API_KEY, min10SecretSchema, ''),
+    OPENAI_API_KEY: parseField(process.env.OPENAI_API_KEY, min10SecretSchema, ''),
+    OPENAI_MODEL: parseField(process.env.OPENAI_MODEL, z.string().trim().min(2), 'gpt-4o-mini'),
+    ANTHROPIC_API_KEY: parseField(process.env.ANTHROPIC_API_KEY, min10SecretSchema, ''),
+    ANTHROPIC_MODEL: parseField(
+      process.env.ANTHROPIC_MODEL,
+      z.string().trim().min(2),
+      'claude-3-5-sonnet-latest'
+    ),
+    PERPLEXITY_API_KEY: parseField(process.env.PERPLEXITY_API_KEY, min10SecretSchema, ''),
+    PERPLEXITY_MODEL: parseField(process.env.PERPLEXITY_MODEL, z.string().trim().min(2), 'sonar'),
     AI_PROVIDER: parseField(process.env.AI_PROVIDER?.toLowerCase(), aiProviderSchema, 'gemini'),
     GEMINI_MODEL: parseField(
       process.env.GEMINI_MODEL,
@@ -118,6 +128,15 @@ function getInvalidServerEnvNames(): string[] {
   if (isNonEmptyInvalid(process.env.GEMINI_API_KEY, min10SecretSchema)) {
     invalid.push('GEMINI_API_KEY');
   }
+  if (isNonEmptyInvalid(process.env.OPENAI_API_KEY, min10SecretSchema)) {
+    invalid.push('OPENAI_API_KEY');
+  }
+  if (isNonEmptyInvalid(process.env.ANTHROPIC_API_KEY, min10SecretSchema)) {
+    invalid.push('ANTHROPIC_API_KEY');
+  }
+  if (isNonEmptyInvalid(process.env.PERPLEXITY_API_KEY, min10SecretSchema)) {
+    invalid.push('PERPLEXITY_API_KEY');
+  }
   if (isNonEmptyInvalid(process.env.INTEGRATION_ENCRYPTION_KEY, min32SecretSchema)) {
     invalid.push('INTEGRATION_ENCRYPTION_KEY');
   }
@@ -146,6 +165,9 @@ export function getEnvDiagnostics() {
     onboardingReady: supabaseConfigured,
     serviceRoleConfigured: Boolean(srv?.SUPABASE_SERVICE_ROLE_KEY),
     geminiConfigured: Boolean(srv?.GEMINI_API_KEY),
+    openaiConfigured: Boolean(srv?.OPENAI_API_KEY),
+    anthropicConfigured: Boolean(srv?.ANTHROPIC_API_KEY),
+    perplexityConfigured: Boolean(srv?.PERPLEXITY_API_KEY),
     aiProvider: srv?.AI_PROVIDER ?? 'gemini',
     geminiGroundingEnabled: srv ? srv.GEMINI_GROUNDING_ENABLED === 'true' : false,
     encryptionKeyConfigured: Boolean(srv?.INTEGRATION_ENCRYPTION_KEY),
@@ -164,6 +186,9 @@ export function getEnvDiagnostics() {
     serverSideConfiguration: {
       SUPABASE_SERVICE_ROLE_KEY: Boolean(srv?.SUPABASE_SERVICE_ROLE_KEY),
       GEMINI_API_KEY: Boolean(srv?.GEMINI_API_KEY),
+      OPENAI_API_KEY: Boolean(srv?.OPENAI_API_KEY),
+      ANTHROPIC_API_KEY: Boolean(srv?.ANTHROPIC_API_KEY),
+      PERPLEXITY_API_KEY: Boolean(srv?.PERPLEXITY_API_KEY),
       INTEGRATION_ENCRYPTION_KEY: Boolean(srv?.INTEGRATION_ENCRYPTION_KEY),
       CRON_SECRET: Boolean(srv?.CRON_SECRET),
     },

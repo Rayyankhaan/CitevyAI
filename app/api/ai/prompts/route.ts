@@ -29,7 +29,9 @@ export async function GET(request: NextRequest) {
   const [{ data: prompts, error: pErr }, { data: groups, error: gErr }] = await Promise.all([
     supabase
       .from('tracked_prompts')
-      .select('id, prompt_text, topic, intent, country, language, target_brand, group_id, competitors_json, is_active, created_at')
+      .select(
+        'id, prompt_text, topic, intent, country, language, target_brand, group_id, prompt_type, prompt_category, source_origin, source_keyword_id, notes, competitors_json, is_active, last_run_at, created_at, updated_at'
+      )
       .eq('website_id', parsed.data.websiteId)
       .order('created_at', { ascending: false }),
     supabase
@@ -54,7 +56,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
 
-  const kind = typeof body === 'object' && body !== null && 'kind' in body ? (body as { kind?: unknown }).kind : 'prompt';
+  const kind =
+    typeof body === 'object' && body !== null && 'kind' in body
+      ? (body as { kind?: unknown }).kind
+      : 'prompt';
 
   if (kind === 'group') {
     const parsedGroup = createPromptGroupSchema.safeParse(body);
@@ -67,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     const access = await requireWebsiteAccess({
       websiteId: parsedGroup.data.websiteId,
-      allowedRoles: ['owner', 'admin', 'editor'],
+      allowedRoles: ['owner', 'admin', 'manager', 'editor'],
     });
     if (!access.ok) return access.response;
 
@@ -100,7 +105,7 @@ export async function POST(request: NextRequest) {
 
   const access = await requireWebsiteAccess({
     websiteId: parsed.data.websiteId,
-    allowedRoles: ['owner', 'admin', 'editor'],
+    allowedRoles: ['owner', 'admin', 'manager', 'editor'],
   });
   if (!access.ok) return access.response;
 
@@ -118,6 +123,11 @@ export async function POST(request: NextRequest) {
       language: parsed.data.language,
       target_brand: parsed.data.targetBrand || website.business_name,
       group_id: parsed.data.groupId ?? null,
+      prompt_type: parsed.data.promptType,
+      prompt_category: parsed.data.promptCategory,
+      source_origin: parsed.data.sourceOrigin,
+      source_keyword_id: parsed.data.sourceKeywordId ?? null,
+      notes: parsed.data.notes,
       competitors_json: parsed.data.competitors,
       is_active: true,
     })
@@ -149,15 +159,27 @@ export async function PATCH(request: NextRequest) {
 
   const access = await requireWebsiteAccess({
     websiteId: parsed.data.websiteId,
-    allowedRoles: ['owner', 'admin', 'editor'],
+    allowedRoles: ['owner', 'admin', 'manager', 'editor'],
   });
   if (!access.ok) return access.response;
 
   const { supabase, website } = access.ctx;
   const updateFields: Record<string, unknown> = {};
+  if (parsed.data.promptText !== undefined) updateFields.prompt_text = parsed.data.promptText;
   if (parsed.data.isActive !== undefined) updateFields.is_active = parsed.data.isActive;
   if (parsed.data.topic !== undefined) updateFields.topic = parsed.data.topic;
+  if (parsed.data.intent !== undefined) updateFields.intent = parsed.data.intent;
+  if (parsed.data.country !== undefined) updateFields.country = parsed.data.country;
+  if (parsed.data.language !== undefined) updateFields.language = parsed.data.language;
+  if (parsed.data.promptType !== undefined) updateFields.prompt_type = parsed.data.promptType;
+  if (parsed.data.promptCategory !== undefined) updateFields.prompt_category = parsed.data.promptCategory;
+  if (parsed.data.notes !== undefined) updateFields.notes = parsed.data.notes;
+  if (parsed.data.competitors !== undefined) updateFields.competitors_json = parsed.data.competitors;
   if (parsed.data.groupId !== undefined) updateFields.group_id = parsed.data.groupId;
+
+  if (Object.keys(updateFields).length === 0) {
+    return NextResponse.json({ error: 'No prompt fields provided for update.' }, { status: 400 });
+  }
 
   const { data, error } = await supabase
     .from('tracked_prompts')
@@ -187,7 +209,7 @@ export async function DELETE(request: NextRequest) {
 
   const access = await requireWebsiteAccess({
     websiteId: parsed.data.websiteId,
-    allowedRoles: ['owner', 'admin'],
+    allowedRoles: ['owner', 'admin', 'manager'],
   });
   if (!access.ok) return access.response;
 

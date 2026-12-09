@@ -1,6 +1,7 @@
+import net from 'node:net';
 import type { GroundedCitationSource } from '@/src/server/ai/types';
 
-export const VISIBILITY_METHODOLOGY_VERSION = 'v1.0-sampled-ai';
+export const VISIBILITY_METHODOLOGY_VERSION = 'v1.1-sampled-ai';
 
 export type CitationProvenanceType =
   | 'grounded_provider_source'
@@ -17,13 +18,19 @@ export type SourceCategoryType =
   | 'news'
   | 'unknown';
 
+export type MentionType = 'direct_brand' | 'domain_url' | 'competitor';
+export type SentimentConfidence = 'reliable' | 'low';
+
 export interface EntityMatchResult {
   entityName: string;
   matchedAlias: string | null;
+  mentionType: MentionType;
   mentioned: boolean;
   mentionCount: number;
   firstIndex: number | null;
+  answerPosition: number | null;
   sentiment: 'Positive' | 'Neutral' | 'Negative' | 'Absent';
+  sentimentConfidence: SentimentConfidence;
   snippets: string[];
 }
 
@@ -31,7 +38,9 @@ export interface AnalyzedCitationItem {
   sourceUrl: string;
   normalizedUrl: string;
   domain: string;
+  citedPagePath: string;
   title: string | null;
+  isUserSite: boolean;
   provenanceType: CitationProvenanceType;
   sourceType: SourceCategoryType;
 }
@@ -41,14 +50,61 @@ export interface SampledResponseAnalysis {
   brandPositionRank: number | null;
   brandContext: string | null;
   brandSentiment: 'Positive' | 'Neutral' | 'Negative' | 'Absent';
+  brandSentimentConfidence: SentimentConfidence;
   brandMatch: EntityMatchResult;
   competitorMatches: EntityMatchResult[];
   urlsExtracted: string[];
+  citedDomains: string[];
   citations: AnalyzedCitationItem[];
   evidenceSnippets: string[];
+  extractionMethod: 'deterministic' | 'ai_assisted';
 }
 
 const URL_REGEX = /https?:\/\/[^\s<>()[\]"'`,;]+/gi;
+
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'localhost.localdomain',
+  '127.0.0.1',
+  '0.0.0.0',
+  '::1',
+  'metadata.google.internal',
+  'metadata.google',
+  '169.254.169.254',
+]);
+
+function isDisallowedIpOrHost(hostname: string): boolean {
+  const clean = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return true;
+  if (
+    BLOCKED_HOSTNAMES.has(clean) ||
+    clean.endsWith('.local') ||
+    clean.endsWith('.internal') ||
+    clean.endsWith('.localhost')
+  ) {
+    return true;
+  }
+
+  const ipVersion = net.isIP(clean);
+  if (ipVersion === 4) {
+    const parts = clean.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n))) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return true; // Reject bare raw IPv4 URLs extracted from LLM output
+  }
+
+  if (ipVersion === 6) {
+    return true; // Reject bare raw IPv6 literals from LLM output
+  }
+
+  return false;
+}
 
 const DIRECTORY_DOMAINS = [
   'practo.com',
@@ -66,6 +122,7 @@ const DIRECTORY_DOMAINS = [
   'healthgrades.com',
   'zocdoc.com',
   'tripadvisor.com',
+  'producthunt.com',
 ];
 
 const SOCIAL_DOMAINS = [
@@ -98,16 +155,43 @@ export function stripWww(hostname: string): string {
   return hostname.toLowerCase().replace(/^www\./, '');
 }
 
-export function normalizeExtractedUrl(rawUrl: string): { normalizedUrl: string; domain: string } | null {
+export function extractCitationPagePath(normalizedUrl: string): string {
+  try {
+    const parsed = new URL(normalizedUrl);
+    const rawPath = parsed.pathname || '/';
+    return rawPath === '/' ? '/' : rawPath.replace(/\/+$/, '') || '/';
+  } catch {
+    return '/';
+  }
+}
+
+export function normalizeExtractedUrl(
+  rawUrl: string
+): { normalizedUrl: string; domain: string } | null {
   try {
     const cleaned = rawUrl.trim().replace(/[).,;!?]+$/, '');
+    const lower = cleaned.toLowerCase();
+    if (
+      lower.startsWith('javascript:') ||
+      lower.startsWith('data:') ||
+      lower.startsWith('vbscript:') ||
+      lower.startsWith('file:')
+    ) {
+      return null;
+    }
+
     const parsed = new URL(cleaned);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (isDisallowedIpOrHost(parsed.hostname)) return null;
+
     parsed.hash = '';
     const domain = stripWww(parsed.hostname);
-    if (!domain || !domain.includes('.')) return null;
-    const path = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
-    const normalizedUrl = `${parsed.protocol}//${domain}${path}${parsed.search}`;
+    if (!domain || !domain.includes('.') || !/^[a-z0-9.-]+$/.test(domain)) return null;
+
+    const rawPath = parsed.pathname || '/';
+    const citedPagePath = rawPath === '/' ? '/' : rawPath.replace(/\/+$/, '') || '/';
+    const pathForUrl = citedPagePath === '/' ? '' : citedPagePath;
+    const normalizedUrl = `${parsed.protocol}//${domain}${pathForUrl}${parsed.search}`;
     return { normalizedUrl, domain };
   } catch {
     return null;
@@ -204,6 +288,8 @@ const POSITIVE_CUES = [
   'reliable',
   'best',
   'highly rated',
+  'standout',
+  'strengths',
 ];
 
 const NEGATIVE_CUES = [
@@ -217,32 +303,47 @@ const NEGATIVE_CUES = [
   'limited',
   'negative',
   'inconsistent',
+  'lacks',
+  'weakness',
 ];
 
-function classifySnippetSentiment(snippets: string[]): 'Positive' | 'Neutral' | 'Negative' | 'Absent' {
-  if (snippets.length === 0) return 'Absent';
+function classifySnippetSentiment(snippets: string[]): {
+  sentiment: 'Positive' | 'Neutral' | 'Negative' | 'Absent';
+  confidence: SentimentConfidence;
+} {
+  if (snippets.length === 0) return { sentiment: 'Absent', confidence: 'low' };
   const combined = snippets.join(' ').toLowerCase();
   const posHits = POSITIVE_CUES.filter((cue) => combined.includes(cue)).length;
   const negHits = NEGATIVE_CUES.filter((cue) => combined.includes(cue)).length;
 
-  if (negHits > posHits) return 'Negative';
-  if (posHits > 0) return 'Positive';
-  return 'Neutral';
+  if (negHits > posHits) {
+    return { sentiment: 'Negative', confidence: negHits >= 2 ? 'reliable' : 'low' };
+  }
+  if (posHits > 0) {
+    return { sentiment: 'Positive', confidence: posHits >= 2 || snippets.length >= 2 ? 'reliable' : 'low' };
+  }
+  return { sentiment: 'Neutral', confidence: 'low' };
 }
 
 export function detectEntityMentions(
   text: string,
   entityName: string,
-  aliases: string[]
+  aliases: string[],
+  options?: { isCompetitor?: boolean; domain?: string }
 ): EntityMatchResult {
+  const defaultType: MentionType = options?.isCompetitor ? 'competitor' : 'direct_brand';
+
   if (!text) {
     return {
       entityName,
       matchedAlias: null,
+      mentionType: defaultType,
       mentioned: false,
       mentionCount: 0,
       firstIndex: null,
+      answerPosition: null,
       sentiment: 'Absent',
+      sentimentConfidence: 'low',
       snippets: [],
     };
   }
@@ -274,13 +375,24 @@ export function detectEntityMentions(
     }
   }
 
+  const sentimentRes = classifySnippetSentiment(snippets);
+  const cleanDomain = options?.domain ? stripWww(options.domain) : '';
+  const matchedDomainAlias =
+    !options?.isCompetitor &&
+    primaryAlias &&
+    cleanDomain &&
+    primaryAlias.toLowerCase().includes(cleanDomain);
+
   return {
     entityName,
     matchedAlias: primaryAlias,
+    mentionType: matchedDomainAlias ? 'domain_url' : defaultType,
     mentioned: totalMatches > 0,
     mentionCount: totalMatches,
     firstIndex,
-    sentiment: classifySnippetSentiment(snippets),
+    answerPosition: null,
+    sentiment: sentimentRes.sentiment,
+    sentimentConfidence: sentimentRes.confidence,
     snippets,
   };
 }
@@ -293,30 +405,46 @@ export function analyzeSampledResponse(params: {
   competitors: string[];
 }): SampledResponseAnalysis {
   const brandAliases = buildAliases(params.brandName, params.brandDomain);
-  const brandMatch = detectEntityMentions(params.rawText, params.brandName, brandAliases);
+  const brandMatch = detectEntityMentions(params.rawText, params.brandName, brandAliases, {
+    isCompetitor: false,
+    domain: params.brandDomain,
+  });
 
   const competitorMatches = params.competitors.map((compDomain) => {
     const clean = stripWww(compDomain);
     const label = clean.split('.')[0] ?? clean;
     const aliases = buildAliases(label, clean);
-    return detectEntityMentions(params.rawText, clean, aliases);
+    return detectEntityMentions(params.rawText, clean, aliases, {
+      isCompetitor: true,
+      domain: clean,
+    });
   });
 
-  // Compute ordinal mention rank among all entities actually detected in the response
+  // Compute ordinal mention rank among all detected entities in response
+  const detectedPositions = [
+    ...(brandMatch.mentioned && brandMatch.firstIndex !== null
+      ? [{ key: 'brand', pos: brandMatch.firstIndex }]
+      : []),
+    ...competitorMatches
+      .filter((c) => c.mentioned && c.firstIndex !== null)
+      .map((c) => ({ key: c.entityName, pos: c.firstIndex as number })),
+  ].sort((a, b) => a.pos - b.pos);
+
   let brandPositionRank: number | null = null;
   if (brandMatch.mentioned && brandMatch.firstIndex !== null) {
-    const detectedPositions = [
-      { key: 'brand', pos: brandMatch.firstIndex },
-      ...competitorMatches
-        .filter((c) => c.mentioned && c.firstIndex !== null)
-        .map((c) => ({ key: c.entityName, pos: c.firstIndex as number })),
-    ].sort((a, b) => a.pos - b.pos);
-
     const rankIdx = detectedPositions.findIndex((item) => item.key === 'brand');
     brandPositionRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+    brandMatch.answerPosition = brandPositionRank;
   }
 
-  // Strictly separate grounded provider sources from URLs parsed directly from model text
+  for (const comp of competitorMatches) {
+    if (comp.mentioned && comp.firstIndex !== null) {
+      const idx = detectedPositions.findIndex((item) => item.key === comp.entityName);
+      comp.answerPosition = idx >= 0 ? idx + 1 : null;
+    }
+  }
+
+  const cleanOwn = stripWww(params.brandDomain);
   const citations: AnalyzedCitationItem[] = [];
   const citationDedup = new Set<string>();
 
@@ -326,11 +454,14 @@ export function analyzeSampledResponse(params: {
     const dedupKey = `grounded:${norm.normalizedUrl}`;
     if (citationDedup.has(dedupKey)) continue;
     citationDedup.add(dedupKey);
+    const isUserSite = norm.domain === cleanOwn || norm.domain.endsWith(`.${cleanOwn}`);
     citations.push({
       sourceUrl: src.url,
       normalizedUrl: norm.normalizedUrl,
       domain: norm.domain,
+      citedPagePath: extractCitationPagePath(norm.normalizedUrl),
       title: src.title || null,
+      isUserSite,
       provenanceType: 'grounded_provider_source',
       sourceType: classifyDomainSourceType(norm.domain, params.brandDomain, params.competitors),
     });
@@ -343,16 +474,20 @@ export function analyzeSampledResponse(params: {
     const dedupKey = `response:${norm.normalizedUrl}`;
     if (citationDedup.has(dedupKey)) continue;
     citationDedup.add(dedupKey);
+    const isUserSite = norm.domain === cleanOwn || norm.domain.endsWith(`.${cleanOwn}`);
     citations.push({
       sourceUrl: extracted,
       normalizedUrl: norm.normalizedUrl,
       domain: norm.domain,
+      citedPagePath: extractCitationPagePath(norm.normalizedUrl),
       title: null,
+      isUserSite,
       provenanceType: 'model_response_url',
       sourceType: classifyDomainSourceType(norm.domain, params.brandDomain, params.competitors),
     });
   }
 
+  const citedDomains = Array.from(new Set(citations.map((c) => c.domain)));
   const evidenceSnippets = [
     ...brandMatch.snippets,
     ...competitorMatches.flatMap((c) => (c.mentioned ? c.snippets.slice(0, 1) : [])),
@@ -363,11 +498,14 @@ export function analyzeSampledResponse(params: {
     brandPositionRank,
     brandContext: brandMatch.snippets[0] ?? null,
     brandSentiment: brandMatch.sentiment,
+    brandSentimentConfidence: brandMatch.sentimentConfidence,
     brandMatch,
     competitorMatches,
     urlsExtracted,
+    citedDomains,
     citations,
     evidenceSnippets,
+    extractionMethod: 'deterministic',
   };
 }
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { updateAutoPilotSafetySchema } from '@/src/lib/validation/schemas';
 import { requireWebsiteAccess } from '@/src/server/authContext';
 import {
+  getKillSwitchState,
   getOrInitSafetyPolicy,
   updateSafetyPolicy,
 } from '@/src/server/autopilot/safetyService';
@@ -16,12 +17,11 @@ export async function GET(request: NextRequest) {
   const access = await requireWebsiteAccess({ websiteId });
   if (!access.ok) return access.response;
 
-  const policy = await getOrInitSafetyPolicy(
-    access.ctx.supabase,
-    access.ctx.organization.id,
-    access.ctx.website.id
-  );
-  return NextResponse.json({ safetyPolicy: policy }, { status: 200 });
+  const [policy, killSwitchState] = await Promise.all([
+    getOrInitSafetyPolicy(access.ctx.supabase, access.ctx.organization.id, access.ctx.website.id),
+    getKillSwitchState(access.ctx.supabase, access.ctx.organization.id, access.ctx.website.id),
+  ]);
+  return NextResponse.json({ safetyPolicy: policy, killSwitchState }, { status: 200 });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -55,6 +55,12 @@ export async function PATCH(request: NextRequest) {
       actorUserId: access.ctx.user.id,
       emergencyStopActive: d.emergencyStopActive,
       emergencyStopReason: d.emergencyStopReason,
+      automationEnabled: d.automationEnabled,
+      monitoredEngines: d.monitoredEngines,
+      monitoringFrequency: d.monitoringFrequency,
+      autoCreateRecommendations: d.autoCreateRecommendations,
+      autoCreateBriefs: d.autoCreateBriefs,
+      autoScheduleApprovedContent: d.autoScheduleApprovedContent,
       requireApproval: d.requireApproval,
       minApproverRole: d.minApproverRole,
       minConfidence: d.minConfidence,
@@ -65,7 +71,12 @@ export async function PATCH(request: NextRequest) {
       blockOverlappingChanges: d.blockOverlappingChanges,
       requireSafeSnapshotForRollback: d.requireSafeSnapshotForRollback,
     });
-    return NextResponse.json({ safetyPolicy: policy }, { status: 200 });
+    const killSwitchState = await getKillSwitchState(
+      access.ctx.supabase,
+      access.ctx.organization.id,
+      access.ctx.website.id
+    );
+    return NextResponse.json({ safetyPolicy: policy, killSwitchState }, { status: 200 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed updating AutoPilot safety policy.' },

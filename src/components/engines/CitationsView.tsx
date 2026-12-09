@@ -18,6 +18,7 @@ interface DomainSummary {
   sourceType: string;
   provenanceTypes: string[];
   totalCitations: number;
+  uniquePagesCount?: number;
   citedForBrandCount: number;
   citedCompetitors: string[];
   sampleUrls: Array<{ url: string; title: string | null; provenanceType: string }>;
@@ -33,8 +34,36 @@ interface CitationOverviewResponse {
   };
   totalCitations: number;
   uniqueDomainsCount: number;
+  uniquePagesCount?: number;
   domains: DomainSummary[];
   competitorOnlyGapDomains: DomainSummary[];
+  sharedCompetitorDomains?: Array<{
+    domain: string;
+    totalCitations: number;
+    citedCompetitors: string[];
+    citedForBrandCount: number;
+  }>;
+  topCitedPages?: Array<{
+    url: string;
+    domain: string;
+    pagePath: string;
+    title: string | null;
+    isUserSite: boolean;
+    citationCount: number;
+    providers: string[];
+  }>;
+  promptsWhereCompetitorsCitedUserOmitted?: Array<{
+    promptId: string | null;
+    promptText: string;
+    topic: string;
+    observationId: string;
+    provider: string;
+    competitorsMentioned: string[];
+    citedUrls: string[];
+    sampledAt: string;
+  }>;
+  trackedCompetitors?: string[];
+  availableTopics?: string[];
   history: Array<{
     date: string;
     groundedCount: number;
@@ -68,6 +97,10 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
   // Live workspace state
   const [provenanceTab, setProvenanceTab] = useState<ProvenanceTab>('all');
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>('all');
+  const [providerFilter, setProviderFilter] = useState<string>('all');
+  const [competitorFilter, setCompetitorFilter] = useState<string>('all');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [overview, setOverview] = useState<CitationOverviewResponse | null>(null);
@@ -81,6 +114,10 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
         websiteId: site.id,
         provenanceType: provenanceTab,
         sourceType: sourceTypeFilter,
+        provider: providerFilter,
+        competitor: competitorFilter,
+        dateFrom,
+        dateTo,
       });
       const res = await fetch(`/api/citations?${qs.toString()}`);
       const json = await res.json();
@@ -94,13 +131,32 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [isReadOnlySample, site.id, provenanceTab, sourceTypeFilter]);
+  }, [
+    isReadOnlySample,
+    site.id,
+    provenanceTab,
+    sourceTypeFilter,
+    providerFilter,
+    competitorFilter,
+    dateFrom,
+    dateTo,
+  ]);
 
   useEffect(() => {
     if (!isReadOnlySample) {
       loadCitations();
     }
-  }, [isReadOnlySample, site.id, provenanceTab, sourceTypeFilter, loadCitations]);
+  }, [
+    isReadOnlySample,
+    site.id,
+    provenanceTab,
+    sourceTypeFilter,
+    providerFilter,
+    competitorFilter,
+    dateFrom,
+    dateTo,
+    loadCitations,
+  ]);
 
   const handleFixDirectory = (dir: CitationDirectory) => {
     const newId = `ap-cit-${Date.now().toString().slice(-4)}`;
@@ -242,14 +298,14 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
           Citation Intelligence — Provenance &amp; Source Authority
         </h1>
         <p className="mt-1 text-[13px] text-[var(--muted)]">
-          Inspect domains cited during live AI sampling for{' '}
+          Inspect domains and exact URLs cited during live AI sampling for{' '}
           <span className="font-mono text-[var(--text)]">{site.domain}</span>. Grounded provider citations, model-returned URLs, and inferred opportunities are strictly separated.
         </p>
       </div>
 
       {errorMsg && <ErrorBanner message={errorMsg} onRetry={loadCitations} />}
 
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <section className="grid grid-cols-1 md:grid-cols-4 gap-3">
         {[
           {
             label: 'Grounded Search Sources',
@@ -266,8 +322,14 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
           {
             label: 'Unique Domains Observed',
             val: `${overview?.uniqueDomainsCount ?? 0}`,
-            delta: `${overview?.competitorOnlyGapDomains.length ?? 0} competitor-only gaps`,
+            delta: `${overview?.uniquePagesCount ?? 0} unique cited URLs`,
             bars: [22, 30, 38, 46, 54, 62, 68, 74],
+          },
+          {
+            label: 'Competitor-Only Gaps',
+            val: `${overview?.promptsWhereCompetitorsCitedUserOmitted?.length ?? overview?.competitorOnlyGapDomains.length ?? 0}`,
+            delta: `${overview?.competitorOnlyGapDomains.length ?? 0} gap domains`,
+            bars: [15, 25, 35, 42, 48, 56, 62, 68],
             warn: (overview?.competitorOnlyGapDomains.length ?? 0) > 0,
           },
         ].map((stat) => (
@@ -281,15 +343,15 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
                 {stat.delta}
               </em>
             </div>
-            <div className="absolute right-4 bottom-4 w-[38%]">
+            <div className="absolute right-4 bottom-4 w-[34%]">
               <MiniBarsChart heights={stat.bars} className="h-[50px]" />
             </div>
           </article>
         ))}
       </section>
 
-      {/* Provenance & Source Type Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Provenance, Provider, Competitor & Date Filters */}
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -304,7 +366,7 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setProvenanceTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-[11.5px] font-medium border transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-[11.5px] font-medium border whitespace-nowrap shrink-0 transition-colors ${
                 provenanceTab === tab.id
                   ? 'bg-[rgba(82,120,255,0.16)] border-[#5278ff] text-[var(--text)]'
                   : 'bg-[var(--glass)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'
@@ -315,20 +377,64 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
           ))}
         </div>
 
-        <select
-          aria-label="Filter source type"
-          value={sourceTypeFilter}
-          onChange={(e) => setSourceTypeFilter(e.target.value)}
-          className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--elevated)] text-[11.5px] text-[var(--text)]"
-        >
-          <option value="all">All Categories</option>
-          <option value="official_site">Official Sites</option>
-          <option value="editorial">Editorial</option>
-          <option value="directory">Directories</option>
-          <option value="social_community">Social / Community</option>
-          <option value="news">News</option>
-          <option value="docs">Docs / Reference</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter provider"
+            value={providerFilter}
+            onChange={(e) => setProviderFilter(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--elevated)] text-[11.5px] text-[var(--text)]"
+          >
+            <option value="all">All Providers</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI (ChatGPT)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="perplexity">Perplexity (Sonar)</option>
+          </select>
+
+          <select
+            aria-label="Filter competitor"
+            value={competitorFilter}
+            onChange={(e) => setCompetitorFilter(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--elevated)] text-[11.5px] text-[var(--text)]"
+          >
+            <option value="all">All Competitors</option>
+            {(overview?.trackedCompetitors ?? []).map((dom) => (
+              <option key={dom} value={dom}>
+                {dom}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter source type"
+            value={sourceTypeFilter}
+            onChange={(e) => setSourceTypeFilter(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--elevated)] text-[11.5px] text-[var(--text)]"
+          >
+            <option value="all">All Categories</option>
+            <option value="official_site">Official Sites</option>
+            <option value="editorial">Editorial</option>
+            <option value="directory">Directories</option>
+            <option value="social_community">Social / Community</option>
+            <option value="news">News</option>
+            <option value="docs">Docs / Reference</option>
+          </select>
+
+          <input
+            type="date"
+            aria-label="From date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--glass)] font-mono text-[11.5px] text-[var(--text)]"
+          />
+          <input
+            type="date"
+            aria-label="To date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--glass)] font-mono text-[11.5px] text-[var(--text)]"
+          />
+        </div>
       </div>
 
       {loading ? (
@@ -337,8 +443,8 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
         <EmptyStateCard
           icon="link"
           title="No AI citation records discovered yet"
-          description="Run an AI Visibility sampling batch in GEO Engine (with Google Search grounding enabled) to populate grounded source domains and citation provenance."
-          actionLabel="Open GEO Engine"
+          description="Run an AI Visibility check in AI Visibility & GEO (with grounded citations enabled) to populate grounded source domains and cited URLs."
+          actionLabel="Open AI Visibility Engine"
           onAction={onOpenGeoEngine}
         />
       ) : (
@@ -414,6 +520,55 @@ export const CitationsView: React.FC<CitationsViewProps> = ({
               </tbody>
             </table>
           </div>
+
+          {overview.topCitedPages && overview.topCitedPages.length > 0 && (
+            <section className="glass-card overflow-x-auto">
+              <div className="px-4 py-3 border-b border-[var(--line)]">
+                <h3 className="text-[13.5px] font-semibold text-[var(--text)]">
+                  Top Cited Pages ({overview.topCitedPages.length})
+                </h3>
+              </div>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-[10.5px] uppercase tracking-[0.08em] text-[var(--muted-2)]">
+                    <th className="px-4 py-2.5 font-medium">Cited URL</th>
+                    <th className="px-4 py-2.5 font-medium">Ownership</th>
+                    <th className="px-4 py-2.5 font-medium">Providers</th>
+                    <th className="px-4 py-2.5 font-medium">Citations</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {overview.topCitedPages.slice(0, 15).map((pg) => (
+                    <tr key={pg.url} className="hover:bg-[var(--glass-hover)]">
+                      <td className="px-4 py-2.5 max-w-[440px]">
+                        <a
+                          href={pg.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block font-mono text-[12px] text-[#8da6ff] hover:underline truncate"
+                        >
+                          {pg.url}
+                        </a>
+                      </td>
+                      <td className="px-4 py-2.5 text-[12px]">
+                        {pg.isUserSite ? (
+                          <span className="text-[#4ade80] font-medium">Your Website</span>
+                        ) : (
+                          <span className="text-[var(--muted)]">External</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11.5px] text-[var(--muted)] capitalize">
+                        {pg.providers.join(', ')}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums text-[12.5px] text-[var(--text)]">
+                        {pg.citationCount}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
 
           {overview.competitorOnlyGapDomains.length > 0 && (
             <section className="glass-card p-5 flex flex-col gap-2">

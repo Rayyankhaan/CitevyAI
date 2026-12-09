@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
 
   const access = await requireWebsiteAccess({
     websiteId: parsed.data.websiteId,
-    allowedRoles: ['owner', 'admin', 'editor'],
+    allowedRoles: ['owner', 'admin', 'manager', 'editor'],
   });
   if (!access.ok) return access.response;
 
@@ -51,9 +51,15 @@ export async function POST(request: NextRequest) {
       searchIntent: parsed.data.searchIntent,
       instructions: parsed.data.instructions,
       existingContent: parsed.data.existingContent,
+      selectedSection: parsed.data.selectedSection,
+      briefId: parsed.data.briefId,
+      campaignId: parsed.data.campaignId,
+      draftId: parsed.data.draftId,
+      action: parsed.data.action,
+      confirmOverwrite: parsed.data.confirmOverwrite,
       providerId: parsed.data.provider,
     });
-    return NextResponse.json(res, { status: 201 });
+    return NextResponse.json(res, { status: parsed.data.draftId ? 200 : 201 });
   } catch (err) {
     return aiErrorToResponse(err);
   }
