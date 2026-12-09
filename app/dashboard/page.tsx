@@ -65,7 +65,7 @@ export default async function DashboardPage({
     redirect(`/auth?next=${encodeURIComponent(nextPath)}`);
   }
 
-  if (workspace.needsOnboarding) {
+  if (!workspace.loadError && workspace.needsOnboarding) {
     redirect('/onboarding');
   }
 

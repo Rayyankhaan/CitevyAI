@@ -63,13 +63,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const usagePercent = Math.min(
     100,
-    Math.round((organization.promptsUsed / Math.max(1, organization.promptsLimit)) * 100)
+    Math.round(((organization?.promptsUsed ?? 0) / Math.max(1, organization?.promptsLimit || 1)) * 100)
   );
-  const orgInitials = organization.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('') || 'CY';
+  const orgInitials =
+    (organization?.name ?? 'Citevy')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? '')
+      .join('') || 'CY';
 
   const renderNavButton = (
     item: { id: NavSectionId; label: string; icon: FigmaIconName },

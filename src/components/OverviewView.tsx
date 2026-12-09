@@ -66,7 +66,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [range, setRange] = useState<'90' | '30'>('90');
   const [refreshing, setRefreshing] = useState(false);
 
-  const firstName = userName.split(' ')[0] || 'there';
+  const firstName = (userName || 'there').split(' ')[0] || 'there';
 
   const q = searchQuery.trim().toLowerCase();
   const filteredFindings = q
@@ -148,14 +148,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const categoryScoreEntries = useMemo(() => {
     const cs = latestJob?.category_scores_json;
-    if (!cs) return [];
+    if (!cs || typeof cs !== 'object') return [];
+    const safeScore = (v: unknown): number | null =>
+      typeof v === 'number' && Number.isFinite(v) ? v : null;
     return [
-      { key: 'crawlability', label: 'Crawlability', val: cs.crawlability },
-      { key: 'indexability', label: 'Indexability', val: cs.indexability },
-      { key: 'metadata', label: 'Metadata', val: cs.metadata },
-      { key: 'contentStructure', label: 'Content Structure', val: cs.contentStructure },
-      { key: 'internalLinking', label: 'Internal Linking', val: cs.internalLinking },
-      { key: 'technicalHealth', label: 'Technical Health', val: cs.technicalHealth },
+      { key: 'crawlability', label: 'Crawlability', val: safeScore(cs.crawlability) },
+      { key: 'indexability', label: 'Indexability', val: safeScore(cs.indexability) },
+      { key: 'metadata', label: 'Metadata', val: safeScore(cs.metadata) },
+      { key: 'contentStructure', label: 'Content Structure', val: safeScore(cs.contentStructure) },
+      { key: 'internalLinking', label: 'Internal Linking', val: safeScore(cs.internalLinking) },
+      { key: 'technicalHealth', label: 'Technical Health', val: safeScore(cs.technicalHealth) },
     ];
   }, [latestJob?.category_scores_json]);
 
@@ -518,7 +520,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   return (
                     <div
                       key={run.id}
-                      title={`${run.completed_at?.slice(0, 10) ?? run.created_at.slice(0, 10)}: ${run.pages_crawled} pages, ${totalIssues} issues`}
+                      title={`${run.completed_at?.slice(0, 10) ?? run.created_at?.slice(0, 10) ?? 'Recent'}: ${run.pages_crawled} pages, ${totalIssues} issues`}
                       className="flex flex-col items-center justify-end h-full gap-1"
                     >
                       <div className="w-full max-w-[26px] flex-1 flex items-end">
@@ -828,6 +830,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="flex flex-col gap-3.5">
             {site.platforms.map((platform, idx) => {
               const isMeasured = isReadOnlySample || platform.measured === true;
+              const pct = Number.isFinite(Number(platform.percent)) ? Number(platform.percent) : 0;
               return (
                 <div key={platform.name} className="grid grid-cols-[118px_1fr_82px] gap-2.5 items-center">
                   <span className="flex items-center gap-2 text-[12px] text-[var(--muted)] truncate">
@@ -843,12 +846,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       className={`h-full rounded-full grow-bar-anim ${
                         isMeasured ? 'bg-gradient-to-r from-[#5278ff] to-[#8b5cf6]' : 'bg-transparent'
                       }`}
-                      style={{ width: `${isMeasured ? Math.round(platform.percent) : 0}%` }}
+                      style={{ width: `${isMeasured ? Math.round(pct) : 0}%` }}
                     />
                   </div>
                   <b className="text-[11px] font-semibold text-right tabular-nums">
                     {isMeasured ? (
-                      <span className="text-[var(--text)]">{platform.percent.toFixed(1)}%</span>
+                      <span className="text-[var(--text)]">{pct.toFixed(1)}%</span>
                     ) : (
                       <span className="text-[var(--muted-2)] font-normal">
                         {platform.statusLabel ?? 'Not measured'}
@@ -1066,7 +1069,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10.5px] text-[#8da6ff]">{ap.code}</span>
                     <span className="text-[10px] font-semibold uppercase text-[var(--muted)]">
-                      {ap.lifecycleState.replace('_', ' ')}
+                      {(ap.lifecycleState ?? 'unknown').replace('_', ' ')}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[12px] font-medium text-[var(--text)] truncate">

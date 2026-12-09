@@ -26,6 +26,7 @@ import {
 } from '../types/rankpilot';
 import { AutoPilotView } from './AutoPilotView';
 import { CommandPalette } from './CommandPalette';
+import { DashboardErrorBoundary } from './DashboardErrorBoundary';
 import { OverviewView } from './OverviewView';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -86,6 +87,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [websites, setWebsites] = useState<WebsiteProfile[]>(workspace.websites);
 
   useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
+  useEffect(() => {
     setOrganizations(workspace.organizations);
     setWebsites(workspace.websites);
   }, [workspace.organizations, workspace.websites]);
@@ -99,6 +104,19 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   );
   const [selectedSiteId, setSelectedSiteId] = useState<string>(defaultSite?.id ?? '');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (organizations.length > 0 && !organizations.some((o) => o.id === selectedOrgId)) {
+      setSelectedOrgId(organizations[0].id);
+    }
+    if (websites.length > 0 && !websites.some((w) => w.id === selectedSiteId)) {
+      const nextSite =
+        (initialSiteId ? websites.find((w) => w.id === initialSiteId) : undefined) ?? websites[0];
+      if (nextSite) {
+        setSelectedSiteId(nextSite.id);
+      }
+    }
+  }, [organizations, websites, selectedOrgId, selectedSiteId, initialSiteId]);
 
   const [actions, setActions] = useState<AutoPilotAction[]>(
     isReadOnlySample ? INITIAL_AUTOPILOT_ACTIONS : []
@@ -412,7 +430,55 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   };
 
   if (!selectedOrg || !selectedSite) {
-    return null;
+    return (
+      <div className="min-h-screen bg-[#080b16] text-[#f5f7ff] flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-[560px] rounded-2xl border border-[rgba(148,163,184,0.2)] bg-[#101629] p-6 sm:p-8 shadow-2xl">
+          <span className="inline-block px-2.5 py-1 rounded-full bg-[rgba(245,158,11,0.14)] text-[#fbbf24] text-[11px] font-semibold uppercase tracking-[0.08em]">
+            Workspace Recovery
+          </span>
+          <h1 className="mt-3 text-[21px] font-semibold tracking-[-0.03em] text-white">
+            {workspace.loadError
+              ? 'Could not load your workspace records'
+              : 'No active organization or website found'}
+          </h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-[#929cb3]">
+            {workspace.loadError
+              ? workspace.loadError
+              : 'Your account session is active, but no accessible organization and website were returned for this workspace.'}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => router.refresh()}
+              className="h-10 px-4 rounded-lg rp-btn-primary text-[13px] font-semibold"
+            >
+              Retry Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/onboarding?add=1')}
+              className="h-10 px-4 rounded-lg rp-btn-secondary text-[13px] font-semibold"
+            >
+              Complete Workspace Setup
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/dashboard?preview=sample')}
+              className="h-10 px-4 rounded-lg rp-btn-secondary text-[13px] font-semibold"
+            >
+              Open Sample Preview
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="h-10 px-4 rounded-lg border border-[rgba(148,163,184,0.18)] text-[#929cb3] hover:text-white text-[13px] font-medium"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -497,6 +563,11 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         )}
 
         <main className="flex-1 pb-20 md:pb-12">
+          <DashboardErrorBoundary
+            section={activeSection}
+            onNavigateOverview={() => handleNavigate('overview')}
+            onReset={() => router.refresh()}
+          >
           {activeSection === 'overview' && (
             <OverviewView
               site={selectedSite}
@@ -794,6 +865,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               onOpenDashboardSection={(sec) => handleNavigate(sec)}
             />
           )}
+          </DashboardErrorBoundary>
         </main>
 
         {/* Mobile Bottom Navigation (Figma Make bottom-nav) */}

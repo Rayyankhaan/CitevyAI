@@ -50,7 +50,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const selectedOrg = organizations.find((o) => o.id === selectedOrgId) ?? organizations[0];
   const orgInitials =
-    selectedOrg?.name
+    (selectedOrg?.name ?? 'Citevy')
       .split(/\s+/)
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase() ?? '')
@@ -140,7 +140,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 Website
               </small>
               <b className="text-[12px] font-semibold font-mono text-[var(--text)] max-w-[140px] sm:max-w-[200px] truncate">
-                {selectedSite.domain}
+                {selectedSite?.domain ?? 'No website'}
               </b>
             </span>
             <FigmaIcon name="chevron" size={13} className="text-[var(--muted-2)] rotate-90 shrink-0" />

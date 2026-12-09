@@ -1,6 +1,7 @@
 import { BRAND } from '@/src/config/brand';
 import type { User } from '@supabase/supabase-js';
 import { INITIAL_ORGANIZATIONS, INITIAL_WEBSITES } from '@/src/data/mockData';
+import { isSupabasePublicConfigured } from '@/src/lib/env';
 import { createSupabaseServerClient, getAuthenticatedServerUser } from '@/src/lib/supabase/server';
 import {
   CompetitorRow,
@@ -29,6 +30,7 @@ export interface WorkspaceLoadResult {
   isReadOnlySample: boolean;
   supabaseConfigured: boolean;
   needsOnboarding: boolean;
+  loadError?: string;
   user: UserProfile;
   organizations: Organization[];
   websites: WebsiteProfile[];
@@ -476,7 +478,8 @@ export function buildWebsiteDto(params: {
       pagesCrawled: latestJob?.pages_crawled ?? 0,
     },
     ...competitors.map((c) => {
-      const cleanDomain = c.domain.toLowerCase().replace(/^www\./, '');
+      const domainName = String(c.domain ?? '');
+      const cleanDomain = domainName.toLowerCase().replace(/^www\./, '');
       const crawlStatus = (c.crawl_status ?? 'not_crawled') as CompetitorRow['crawlStatus'];
       const schemaCov =
         c.schema_coverage !== null && c.schema_coverage !== undefined
@@ -487,7 +490,7 @@ export function buildWebsiteDto(params: {
 
       return {
         id: c.id,
-        domain: c.domain,
+        domain: domainName,
         google:
           crawlStatus === 'completed'
             ? `${Number(c.pages_crawled ?? 0)} pages`
@@ -547,13 +550,15 @@ export function buildWebsiteDto(params: {
     updatedAt: a.updated_at,
   }));
 
+  const safeDomain = String(site.domain ?? '');
+
   return {
     id: site.id,
     orgId: site.organization_id,
-    domain: site.domain,
-    businessName: site.business_name,
-    industry: site.industry,
-    regionLabel: site.region_label,
+    domain: safeDomain,
+    businessName: String(site.business_name ?? (safeDomain || 'Workspace')),
+    industry: String(site.industry ?? 'General'),
+    regionLabel: String(site.region_label ?? 'Global'),
     isLiveConnected: isLive,
     verificationStatus: site.verification_status ?? 'unverified',
     verificationMethod: site.verification_method ?? 'dns_txt',
@@ -561,7 +566,7 @@ export function buildWebsiteDto(params: {
     verifiedAt: site.verified_at ?? null,
     verificationError: site.verification_error ?? null,
     crawlConfig,
-    lastCrawledAt: site.last_crawled_at,
+    lastCrawledAt: site.last_crawled_at ?? null,
     latestCrawlJob: latestJob,
     crawlHistory: crawlJobs.slice(0, 12),
     lastAiRunAt: latestAiRun?.run_at ?? null,
@@ -637,293 +642,447 @@ function mapSupabaseUserToProfile(
   };
 }
 
-export async function loadDashboardWorkspace(options: {
-  allowSamplePreview: boolean;
-}): Promise<WorkspaceLoadResult | null> {
-  const { user, supabaseConfigured } = await getAuthenticatedServerUser();
+export function buildSamplePreviewWorkspace(supabaseConfigured: boolean): WorkspaceLoadResult {
+  return {
+    mode: 'sample-preview',
+    isReadOnlySample: true,
+    supabaseConfigured,
+    needsOnboarding: false,
+    user: {
+      id: 'usr-sample-preview',
+      name: 'Sample Preview',
+      email: BRAND.previewUserEmail,
+      initials: 'SP',
+      role: 'Viewer',
+      isAuthenticated: false,
+      authMode: 'demo',
+    },
+    organizations: INITIAL_ORGANIZATIONS,
+    websites: INITIAL_WEBSITES,
+  };
+}
 
-  if (!user) {
-    if (!options.allowSamplePreview) {
-      return null;
-    }
-    return {
-      mode: 'sample-preview',
-      isReadOnlySample: true,
-      supabaseConfigured,
-      needsOnboarding: false,
-      user: {
-        id: 'usr-sample-preview',
-        name: 'Sample Preview',
-        email: BRAND.previewUserEmail,
-        initials: 'SP',
-        role: 'Viewer',
-        isAuthenticated: false,
-        authMode: 'demo',
-      },
-      organizations: INITIAL_ORGANIZATIONS,
-      websites: INITIAL_WEBSITES,
-    };
-  }
-
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return null;
-  }
-
-  const { data: profileRow } = await supabase
-    .from('profiles')
-    .select('full_name, avatar_initials')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  const { data: memberships, error: memErr } = await supabase
-    .from('organization_members')
-    .select('role, organization_id, organizations(id, name, slug, plan_id, prompts_limit, pages_limit)')
-    .eq('user_id', user.id)
-    .eq('status', 'active');
-
-  if (memErr) {
-    serverLog('error', 'workspace.load_memberships_failed', { userId: user.id, message: memErr.message });
-  }
-
-  const orgs: Organization[] = [];
-  let primaryRole = 'owner';
-
-  if (memberships && memberships.length > 0) {
-    primaryRole = String(memberships[0].role ?? 'owner');
-    for (const m of memberships) {
-      const orgRaw = Array.isArray(m.organizations) ? m.organizations[0] : m.organizations;
-      const org = orgRaw as DbOrgRow | null;
-      if (org) {
-        const plan = mapPlanMeta(org.plan_id);
-        orgs.push({
-          id: org.id,
-          name: org.name,
-          slug: org.slug,
-          planId: plan.planId,
-          planName: plan.planName,
-          planPrice: plan.planPrice,
-          promptsUsed: 0,
-          promptsLimit: org.prompts_limit,
-          pagesCrawled: 0,
-          pagesLimit: org.pages_limit,
-        });
-      }
-    }
-  }
-
-  const orgIds = orgs.map((o) => o.id);
-  let websiteRows: DbWebsiteRow[] = [];
-  let competitorRows: DbCompetitorRow[] = [];
-  let crawlJobRows: DbCrawlJobRow[] = [];
-  let findingRows: DbFindingRow[] = [];
-  let aiRunRows: DbAiRunRow[] = [];
-  let oauthConnRows: DbOAuthConnRow[] = [];
-  let googleSnapshotRows: DbGoogleSnapshotRow[] = [];
-  const citationCountBySite = new Map<string, number>();
-  const locationsCountBySite = new Map<string, number>();
-  const compAiRatesBySite = new Map<string, Map<string, string>>();
-
-  let recRows: DbRecommendationSummaryRow[] = [];
-  let autopilotRows: DbAutopilotSummaryRow[] = [];
-
-  if (orgIds.length > 0) {
-    const currentPeriod = new Date().toISOString().slice(0, 7);
-    const { data: usageData } = await supabase
-      .from('usage_records')
-      .select('organization_id, metric, quantity')
-      .in('organization_id', orgIds)
-      .in('metric', ['pages_crawled', 'ai_prompts'])
-      .eq('period_month', currentPeriod);
-
-    if (usageData) {
-      const pagesSumByOrg = new Map<string, number>();
-      const promptsSumByOrg = new Map<string, number>();
-      for (const row of usageData) {
-        const oid = String(row.organization_id);
-        const qty = Number(row.quantity ?? 0);
-        if (row.metric === 'pages_crawled') {
-          pagesSumByOrg.set(oid, (pagesSumByOrg.get(oid) ?? 0) + qty);
-        } else if (row.metric === 'ai_prompts') {
-          promptsSumByOrg.set(oid, (promptsSumByOrg.get(oid) ?? 0) + qty);
-        }
-      }
-      for (const org of orgs) {
-        org.pagesCrawled = pagesSumByOrg.get(org.id) ?? 0;
-        org.promptsUsed = promptsSumByOrg.get(org.id) ?? 0;
-      }
-    }
-
-    const { data: sitesData } = await supabase
-      .from('websites')
-      .select(
-        'id, organization_id, domain, business_name, industry, region_label, data_mode, last_crawled_at, verification_token, verification_method, verification_status, verified_at, verification_error, crawl_config_json'
-      )
-      .in('organization_id', orgIds)
-      .order('created_at', { ascending: false });
-
-    websiteRows = (sitesData ?? []) as DbWebsiteRow[];
-
-    if (websiteRows.length > 0) {
-      const siteIds = websiteRows.map((s) => s.id);
-      const [
-        { data: compData },
-        { data: jobsData },
-        { data: findingsData },
-        { data: runsData },
-        { data: citationsData },
-        { data: oauthData },
-        { data: snapshotsData },
-        { data: aiRespData },
-        { data: locationsData },
-        { data: recsData },
-        { data: apData },
-      ] = await Promise.all([
-        supabase.from('competitors').select('*').in('website_id', siteIds),
-        supabase
-          .from('crawl_jobs')
-          .select(
-            'id, website_id, status, pages_discovered, pages_crawled, pages_queued, pages_failed, errors_count, duration_ms, technical_score, previous_score, category_scores_json, status_distribution_json, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
-          )
-          .in('website_id', siteIds)
-          .order('created_at', { ascending: false })
-          .limit(60),
-        supabase
-          .from('seo_findings')
-          .select('id, website_id, severity, category, title, affected_url, status')
-          .in('website_id', siteIds)
-          .eq('status', 'open')
-          .order('detected_at', { ascending: false })
-          .limit(60),
-        supabase
-          .from('ai_visibility_runs')
-          .select('website_id, brand_mention_rate, completed_prompts, provider, status, run_at')
-          .in('website_id', siteIds)
-          .eq('status', 'completed')
-          .order('run_at', { ascending: false })
-          .limit(60),
-        supabase.from('ai_citation_sources').select('website_id').in('website_id', siteIds).limit(500),
-        supabase
-          .from('oauth_connections')
-          .select('website_id, service, status, eligibility_status, selected_property, last_synced_at')
-          .in('website_id', siteIds),
-        supabase
-          .from('google_telemetry_snapshots')
-          .select('website_id, service, summary_json, retrieved_at')
-          .in('website_id', siteIds)
-          .order('retrieved_at', { ascending: false })
-          .limit(60),
-        supabase
-          .from('ai_visibility_responses')
-          .select('website_id, competitor_mentions_json')
-          .in('website_id', siteIds)
-          .eq('analysis_status', 'completed')
-          .order('sampled_at', { ascending: false })
-          .limit(200),
-        supabase.from('business_locations').select('website_id').in('website_id', siteIds),
-        supabase
-          .from('recommendations')
-          .select('id, website_id, title, severity, effort, status, estimated_impact, verification_status')
-          .in('website_id', siteIds)
-          .order('created_at', { ascending: false })
-          .limit(40),
-        supabase
-          .from('autopilot_actions')
-          .select('id, website_id, action_code, title, lifecycle_state, category, target_url, updated_at')
-          .in('website_id', siteIds)
-          .order('updated_at', { ascending: false })
-          .limit(40),
-      ]);
-
-      competitorRows = (compData ?? []) as DbCompetitorRow[];
-      crawlJobRows = (jobsData ?? []) as DbCrawlJobRow[];
-      findingRows = (findingsData ?? []) as DbFindingRow[];
-      aiRunRows = (runsData ?? []) as DbAiRunRow[];
-      oauthConnRows = (oauthData ?? []) as DbOAuthConnRow[];
-      googleSnapshotRows = (snapshotsData ?? []) as DbGoogleSnapshotRow[];
-      recRows = (recsData ?? []) as DbRecommendationSummaryRow[];
-      autopilotRows = (apData ?? []) as DbAutopilotSummaryRow[];
-
-      for (const cit of citationsData ?? []) {
-        const wid = String(cit.website_id);
-        citationCountBySite.set(wid, (citationCountBySite.get(wid) ?? 0) + 1);
-      }
-      for (const loc of locationsData ?? []) {
-        const wid = String(loc.website_id);
-        locationsCountBySite.set(wid, (locationsCountBySite.get(wid) ?? 0) + 1);
-      }
-
-      // Compute per-site AI mention rates for competitors
-      const totalsBySite = new Map<string, number>();
-      const mentionsBySiteDomain = new Map<string, Map<string, number>>();
-      for (const resp of aiRespData ?? []) {
-        const wid = String(resp.website_id);
-        totalsBySite.set(wid, (totalsBySite.get(wid) ?? 0) + 1);
-        const list = Array.isArray(resp.competitor_mentions_json) ? resp.competitor_mentions_json : [];
-        const seen = new Set<string>();
-        let siteMap = mentionsBySiteDomain.get(wid);
-        if (!siteMap) {
-          siteMap = new Map<string, number>();
-          mentionsBySiteDomain.set(wid, siteMap);
-        }
-        for (const item of list) {
-          const dom = String((item as Record<string, unknown>)?.domain ?? '')
-            .toLowerCase()
-            .replace(/^www\./, '');
-          const cnt = Number((item as Record<string, unknown>)?.mentionCount ?? 0);
-          if (dom && cnt > 0 && !seen.has(dom)) {
-            seen.add(dom);
-            siteMap.set(dom, (siteMap.get(dom) ?? 0) + 1);
-          }
-        }
-      }
-
-      for (const [wid, total] of totalsBySite.entries()) {
-        if (total <= 0) continue;
-        const rateMap = new Map<string, string>();
-        const siteMap = mentionsBySiteDomain.get(wid);
-        if (siteMap) {
-          for (const [dom, cnt] of siteMap.entries()) {
-            rateMap.set(dom, `${Math.round((cnt / total) * 100)}%`);
-          }
-        }
-        compAiRatesBySite.set(wid, rateMap);
-      }
-    }
-  }
-
-  const websites: WebsiteProfile[] = websiteRows.map((site) =>
-    buildWebsiteDto({
-      site,
-      competitors: competitorRows.filter((c) => c.website_id === site.id),
-      crawlJobs: crawlJobRows.filter((j) => j.website_id === site.id),
-      siteFindings: findingRows.filter((f) => f.website_id === site.id),
-      aiRuns: aiRunRows.filter((r) => r.website_id === site.id),
-      citationsCount: citationCountBySite.get(site.id) ?? 0,
-      oauthConns: oauthConnRows.filter((o) => o.website_id === site.id),
-      googleSnapshots: googleSnapshotRows.filter((s) => s.website_id === site.id),
-      competitorAiMentionRates: compAiRatesBySite.get(site.id),
-      locationsCount: locationsCountBySite.get(site.id) ?? 0,
-      topRecommendations: recRows.filter((r) => r.website_id === site.id),
-      recentAutopilotActions: autopilotRows.filter((a) => a.website_id === site.id),
-    })
-  );
-
-  const platformAdmin = await isPlatformAdminUser(supabase, user);
-
+function buildLoadErrorWorkspace(
+  user: User,
+  supabaseConfigured: boolean,
+  loadError: string
+): WorkspaceLoadResult {
   return {
     mode: 'authenticated',
     isReadOnlySample: false,
-    supabaseConfigured: true,
-    needsOnboarding: orgs.length === 0 || websites.length === 0,
-    user: mapSupabaseUserToProfile(
-      user,
-      profileRow?.full_name,
-      profileRow?.avatar_initials,
-      primaryRole,
-      platformAdmin
-    ),
-    organizations: orgs,
-    websites,
+    supabaseConfigured,
+    needsOnboarding: false,
+    loadError,
+    user: mapSupabaseUserToProfile(user),
+    organizations: [],
+    websites: [],
   };
+}
+
+export async function loadDashboardWorkspace(options: {
+  allowSamplePreview: boolean;
+}): Promise<WorkspaceLoadResult | null> {
+  if (options.allowSamplePreview) {
+    return buildSamplePreviewWorkspace(isSupabasePublicConfigured());
+  }
+
+  const { user, supabaseConfigured } = await getAuthenticatedServerUser();
+
+  if (!user) {
+    return null;
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) {
+      return buildLoadErrorWorkspace(
+        user,
+        supabaseConfigured,
+        'Unable to initialize your workspace database client. Please retry in a moment.'
+      );
+    }
+
+    const { data: profileRow, error: profileErr } = await supabase
+      .from('profiles')
+      .select('full_name, avatar_initials')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (profileErr) {
+      serverLog('warn', 'workspace.load_profile_warning', {
+        userId: user.id,
+        message: profileErr.message,
+      });
+    }
+
+    const { data: memberships, error: memErr } = await supabase
+      .from('organization_members')
+      .select('role, organization_id, organizations(id, name, slug, plan_id, prompts_limit, pages_limit)')
+      .eq('user_id', user.id)
+      .eq('status', 'active');
+
+    if (memErr) {
+      serverLog('error', 'workspace.load_memberships_failed', {
+        userId: user.id,
+        message: memErr.message,
+      });
+      return buildLoadErrorWorkspace(
+        user,
+        supabaseConfigured,
+        'Unable to verify your organization membership right now. Please retry or check your connection.'
+      );
+    }
+
+    const orgs: Organization[] = [];
+    const seenOrgIds = new Set<string>();
+    const missingOrgIds: string[] = [];
+    let primaryRole = 'owner';
+
+    const pushOrgRow = (org: DbOrgRow) => {
+      if (!org?.id || seenOrgIds.has(org.id)) return;
+      seenOrgIds.add(org.id);
+      const plan = mapPlanMeta(org.plan_id ?? 'free');
+      orgs.push({
+        id: org.id,
+        name: org.name || 'Workspace',
+        slug: org.slug || 'workspace',
+        planId: plan.planId,
+        planName: plan.planName,
+        planPrice: plan.planPrice,
+        promptsUsed: 0,
+        promptsLimit: Number(org.prompts_limit ?? 25),
+        pagesCrawled: 0,
+        pagesLimit: Number(org.pages_limit ?? 100),
+      });
+    };
+
+    if (memberships && memberships.length > 0) {
+      primaryRole = String(memberships[0].role ?? 'owner');
+      for (const m of memberships) {
+        const orgRaw = Array.isArray(m.organizations) ? m.organizations[0] : m.organizations;
+        const org = orgRaw as DbOrgRow | null;
+        if (org?.id) {
+          pushOrgRow(org);
+        } else if (m.organization_id) {
+          missingOrgIds.push(String(m.organization_id));
+        }
+      }
+    }
+
+    if (missingOrgIds.length > 0) {
+      const { data: fallbackOrgs, error: orgFallbackErr } = await supabase
+        .from('organizations')
+        .select('id, name, slug, plan_id, prompts_limit, pages_limit')
+        .in('id', Array.from(new Set(missingOrgIds)));
+
+      if (orgFallbackErr) {
+        serverLog('warn', 'workspace.load_org_fallback_failed', {
+          userId: user.id,
+          message: orgFallbackErr.message,
+        });
+      }
+
+      for (const row of (fallbackOrgs ?? []) as DbOrgRow[]) {
+        pushOrgRow(row);
+      }
+
+      if (orgs.length === 0 && orgFallbackErr) {
+        return buildLoadErrorWorkspace(
+          user,
+          supabaseConfigured,
+          'Your organization records could not be loaded cleanly. Please retry.'
+        );
+      }
+    }
+
+    const orgIds = orgs.map((o) => o.id);
+    let websiteRows: DbWebsiteRow[] = [];
+    let competitorRows: DbCompetitorRow[] = [];
+    let crawlJobRows: DbCrawlJobRow[] = [];
+    let findingRows: DbFindingRow[] = [];
+    let aiRunRows: DbAiRunRow[] = [];
+    let oauthConnRows: DbOAuthConnRow[] = [];
+    let googleSnapshotRows: DbGoogleSnapshotRow[] = [];
+    const citationCountBySite = new Map<string, number>();
+    const locationsCountBySite = new Map<string, number>();
+    const compAiRatesBySite = new Map<string, Map<string, string>>();
+
+    let recRows: DbRecommendationSummaryRow[] = [];
+    let autopilotRows: DbAutopilotSummaryRow[] = [];
+
+    if (orgIds.length > 0) {
+      const currentPeriod = new Date().toISOString().slice(0, 7);
+      const { data: usageData, error: usageErr } = await supabase
+        .from('usage_records')
+        .select('organization_id, metric, quantity')
+        .in('organization_id', orgIds)
+        .in('metric', ['pages_crawled', 'ai_prompts'])
+        .eq('period_month', currentPeriod);
+
+      if (usageErr) {
+        serverLog('warn', 'workspace.load_usage_warning', {
+          userId: user.id,
+          message: usageErr.message,
+        });
+      }
+
+      if (usageData) {
+        const pagesSumByOrg = new Map<string, number>();
+        const promptsSumByOrg = new Map<string, number>();
+        for (const row of usageData) {
+          const oid = String(row.organization_id);
+          const qty = Number(row.quantity ?? 0);
+          if (row.metric === 'pages_crawled') {
+            pagesSumByOrg.set(oid, (pagesSumByOrg.get(oid) ?? 0) + qty);
+          } else if (row.metric === 'ai_prompts') {
+            promptsSumByOrg.set(oid, (promptsSumByOrg.get(oid) ?? 0) + qty);
+          }
+        }
+        for (const org of orgs) {
+          org.pagesCrawled = pagesSumByOrg.get(org.id) ?? 0;
+          org.promptsUsed = promptsSumByOrg.get(org.id) ?? 0;
+        }
+      }
+
+      const { data: sitesData, error: sitesErr } = await supabase
+        .from('websites')
+        .select(
+          'id, organization_id, domain, business_name, industry, region_label, data_mode, last_crawled_at, verification_token, verification_method, verification_status, verified_at, verification_error, crawl_config_json'
+        )
+        .in('organization_id', orgIds)
+        .order('created_at', { ascending: false });
+
+      if (sitesErr) {
+        serverLog('warn', 'workspace.load_websites_extended_fallback', {
+          userId: user.id,
+          message: sitesErr.message,
+        });
+        const { data: fallbackSitesData, error: fallbackSitesErr } = await supabase
+          .from('websites')
+          .select('id, organization_id, domain, business_name, industry, region_label, data_mode, last_crawled_at')
+          .in('organization_id', orgIds)
+          .order('created_at', { ascending: false });
+
+        if (fallbackSitesErr) {
+          serverLog('error', 'workspace.load_websites_failed', {
+            userId: user.id,
+            message: fallbackSitesErr.message,
+          });
+          return buildLoadErrorWorkspace(
+            user,
+            supabaseConfigured,
+            'Unable to load your workspace websites right now. Please retry.'
+          );
+        }
+
+        websiteRows = (fallbackSitesData ?? []) as DbWebsiteRow[];
+      } else {
+        websiteRows = (sitesData ?? []) as DbWebsiteRow[];
+      }
+
+      if (websiteRows.length > 0) {
+        const siteIds = websiteRows.map((s) => s.id);
+        const [
+          compRes,
+          jobsRes,
+          findingsRes,
+          runsRes,
+          citationsRes,
+          oauthRes,
+          snapshotsRes,
+          aiRespRes,
+          locationsRes,
+          recsRes,
+          apRes,
+        ] = await Promise.all([
+          supabase.from('competitors').select('*').in('website_id', siteIds),
+          supabase
+            .from('crawl_jobs')
+            .select(
+              'id, website_id, status, pages_discovered, pages_crawled, pages_queued, pages_failed, errors_count, duration_ms, technical_score, previous_score, category_scores_json, status_distribution_json, critical_count, high_count, medium_count, low_count, robots_summary, sitemap_summary, error_message, started_at, completed_at, created_at'
+            )
+            .in('website_id', siteIds)
+            .order('created_at', { ascending: false })
+            .limit(60),
+          supabase
+            .from('seo_findings')
+            .select('id, website_id, severity, category, title, affected_url, status')
+            .in('website_id', siteIds)
+            .eq('status', 'open')
+            .order('detected_at', { ascending: false })
+            .limit(60),
+          supabase
+            .from('ai_visibility_runs')
+            .select('website_id, brand_mention_rate, completed_prompts, provider, status, run_at')
+            .in('website_id', siteIds)
+            .eq('status', 'completed')
+            .order('run_at', { ascending: false })
+            .limit(60),
+          supabase.from('ai_citation_sources').select('website_id').in('website_id', siteIds).limit(500),
+          supabase
+            .from('oauth_connections')
+            .select('website_id, service, status, eligibility_status, selected_property, last_synced_at')
+            .in('website_id', siteIds),
+          supabase
+            .from('google_telemetry_snapshots')
+            .select('website_id, service, summary_json, retrieved_at')
+            .in('website_id', siteIds)
+            .order('retrieved_at', { ascending: false })
+            .limit(60),
+          supabase
+            .from('ai_visibility_responses')
+            .select('website_id, competitor_mentions_json')
+            .in('website_id', siteIds)
+            .eq('analysis_status', 'completed')
+            .order('sampled_at', { ascending: false })
+            .limit(200),
+          supabase.from('business_locations').select('website_id').in('website_id', siteIds),
+          supabase
+            .from('recommendations')
+            .select('id, website_id, title, severity, effort, status, estimated_impact, verification_status')
+            .in('website_id', siteIds)
+            .order('created_at', { ascending: false })
+            .limit(40),
+          supabase
+            .from('autopilot_actions')
+            .select('id, website_id, action_code, title, lifecycle_state, category, target_url, updated_at')
+            .in('website_id', siteIds)
+            .order('updated_at', { ascending: false })
+            .limit(40),
+        ]);
+
+        const optionalQueries: Array<[string, { error?: { message: string } | null }]> = [
+          ['competitors', compRes],
+          ['crawl_jobs', jobsRes],
+          ['seo_findings', findingsRes],
+          ['ai_visibility_runs', runsRes],
+          ['ai_citation_sources', citationsRes],
+          ['oauth_connections', oauthRes],
+          ['google_telemetry_snapshots', snapshotsRes],
+          ['ai_visibility_responses', aiRespRes],
+          ['business_locations', locationsRes],
+          ['recommendations', recsRes],
+          ['autopilot_actions', apRes],
+        ];
+        for (const [tableName, queryRes] of optionalQueries) {
+          if (queryRes.error) {
+            serverLog('warn', 'workspace.load_telemetry_warning', {
+              userId: user.id,
+              table: tableName,
+              message: queryRes.error.message,
+            });
+          }
+        }
+
+        competitorRows = (compRes.data ?? []) as DbCompetitorRow[];
+        crawlJobRows = (jobsRes.data ?? []) as DbCrawlJobRow[];
+        findingRows = (findingsRes.data ?? []) as DbFindingRow[];
+        aiRunRows = (runsRes.data ?? []) as DbAiRunRow[];
+        oauthConnRows = (oauthRes.data ?? []) as DbOAuthConnRow[];
+        googleSnapshotRows = (snapshotsRes.data ?? []) as DbGoogleSnapshotRow[];
+        recRows = (recsRes.data ?? []) as DbRecommendationSummaryRow[];
+        autopilotRows = (apRes.data ?? []) as DbAutopilotSummaryRow[];
+
+        for (const cit of citationsRes.data ?? []) {
+          const wid = String(cit.website_id);
+          citationCountBySite.set(wid, (citationCountBySite.get(wid) ?? 0) + 1);
+        }
+        for (const loc of locationsRes.data ?? []) {
+          const wid = String(loc.website_id);
+          locationsCountBySite.set(wid, (locationsCountBySite.get(wid) ?? 0) + 1);
+        }
+
+        // Compute per-site AI mention rates for competitors
+        const totalsBySite = new Map<string, number>();
+        const mentionsBySiteDomain = new Map<string, Map<string, number>>();
+        for (const resp of aiRespRes.data ?? []) {
+          const wid = String(resp.website_id);
+          totalsBySite.set(wid, (totalsBySite.get(wid) ?? 0) + 1);
+          const list = Array.isArray(resp.competitor_mentions_json) ? resp.competitor_mentions_json : [];
+          const seen = new Set<string>();
+          let siteMap = mentionsBySiteDomain.get(wid);
+          if (!siteMap) {
+            siteMap = new Map<string, number>();
+            mentionsBySiteDomain.set(wid, siteMap);
+          }
+          for (const item of list) {
+            const dom = String((item as Record<string, unknown>)?.domain ?? '')
+              .toLowerCase()
+              .replace(/^www\./, '');
+            const cnt = Number((item as Record<string, unknown>)?.mentionCount ?? 0);
+            if (dom && cnt > 0 && !seen.has(dom)) {
+              seen.add(dom);
+              siteMap.set(dom, (siteMap.get(dom) ?? 0) + 1);
+            }
+          }
+        }
+
+        for (const [wid, total] of totalsBySite.entries()) {
+          if (total <= 0) continue;
+          const rateMap = new Map<string, string>();
+          const siteMap = mentionsBySiteDomain.get(wid);
+          if (siteMap) {
+            for (const [dom, cnt] of siteMap.entries()) {
+              rateMap.set(dom, `${Math.round((cnt / total) * 100)}%`);
+            }
+          }
+          compAiRatesBySite.set(wid, rateMap);
+        }
+      }
+    }
+
+    const websites: WebsiteProfile[] = websiteRows.map((site) =>
+      buildWebsiteDto({
+        site,
+        competitors: competitorRows.filter((c) => c.website_id === site.id),
+        crawlJobs: crawlJobRows.filter((j) => j.website_id === site.id),
+        siteFindings: findingRows.filter((f) => f.website_id === site.id),
+        aiRuns: aiRunRows.filter((r) => r.website_id === site.id),
+        citationsCount: citationCountBySite.get(site.id) ?? 0,
+        oauthConns: oauthConnRows.filter((o) => o.website_id === site.id),
+        googleSnapshots: googleSnapshotRows.filter((s) => s.website_id === site.id),
+        competitorAiMentionRates: compAiRatesBySite.get(site.id),
+        locationsCount: locationsCountBySite.get(site.id) ?? 0,
+        topRecommendations: recRows.filter((r) => r.website_id === site.id),
+        recentAutopilotActions: autopilotRows.filter((a) => a.website_id === site.id),
+      })
+    );
+
+    let platformAdmin = false;
+    try {
+      platformAdmin = await isPlatformAdminUser(supabase, user);
+    } catch (adminErr) {
+      serverLog('warn', 'workspace.load_admin_flag_warning', {
+        userId: user.id,
+        message: adminErr instanceof Error ? adminErr.message : 'Unable to check admin status',
+      });
+    }
+
+    return {
+      mode: 'authenticated',
+      isReadOnlySample: false,
+      supabaseConfigured: true,
+      needsOnboarding: orgs.length === 0 || websites.length === 0,
+      user: mapSupabaseUserToProfile(
+        user,
+        profileRow?.full_name,
+        profileRow?.avatar_initials,
+        primaryRole,
+        platformAdmin
+      ),
+      organizations: orgs,
+      websites,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected workspace loader error';
+    serverLog('error', 'workspace.load_unexpected_error', {
+      userId: user.id,
+      message,
+    });
+    return buildLoadErrorWorkspace(
+      user,
+      supabaseConfigured,
+      'An unexpected error occurred while loading your workspace. Please retry.'
+    );
+  }
 }

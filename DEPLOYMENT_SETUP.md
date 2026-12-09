@@ -88,6 +88,12 @@ Apply the SQL migration files from `supabase/migrations/` **in strict numerical 
 7. `supabase/migrations/0007_phase5_role_helpers.sql` — Updates `public.is_org_member` default role array.
    - **CRITICAL:** Run `0006` and `0007` in **separate SQL Editor executions / transactions**. PostgreSQL forbids referencing newly added enum values (`manager`, `analyst`) in a typed enum array within the same transaction (`SQLSTATE 55P04`).
 8. `supabase/migrations/0008_onboarding_rpc_hardening.sql` — Hardens `public.create_organization_with_website(text,text,text,text,text)`, sets explicit `GRANT EXECUTE` to `authenticated`, revokes from `public`/`anon`, and reloads the PostgREST schema cache (`NOTIFY pgrst, 'reload schema'`).
+9. `supabase/migrations/0009_real_competitors_and_job_locks.sql` — Real competitor crawl diagnostics and job lock columns.
+10. `supabase/migrations/0010_phase1_seo_os_foundation.sql` — Domain verification columns (`verification_token`, `verification_status`, etc.) and `crawl_config_json` on `websites`.
+11. `supabase/migrations/0011_phase2_search_intelligence.sql` — Keyword research, rank tracking, and content gap intelligence tables.
+12. `supabase/migrations/0012_phase3_ai_visibility.sql` — AI visibility observations, citations, and opportunity tables.
+13. `supabase/migrations/0013_phase4_content_intelligence.sql` — Content strategy plans, briefs, optimization scores, and publishing jobs.
+14. `supabase/migrations/0014_phase5_autopilot_automation.sql` — Phase 5 automation rules, monitoring events, background job queue, and claiming RPCs.
 
 ---
 
@@ -119,7 +125,7 @@ Expected result:
 - `authenticated_can_execute`: `true`
 - `anon_can_execute`: `false`
 
-Also verify core onboarding tables exist:
+Also verify core (`0001`–`0008`) and extended (`0009`–`0014`) tables and RPCs exist before deploying:
 
 ```sql
 select tablename
@@ -133,10 +139,32 @@ where schemaname = 'public'
     'websites',
     'audit_logs',
     'competitors',
-    'tracked_prompts'
+    'tracked_prompts',
+    'competitor_comparisons',
+    'keyword_research_runs',
+    'ai_citation_opportunities',
+    'content_calendar_items',
+    'autopilot_rules',
+    'background_job_attempts'
   )
 order by tablename;
+
+select column_name
+from information_schema.columns
+where table_schema = 'public'
+  and table_name = 'websites'
+  and column_name in ('verification_token', 'verification_status', 'crawl_config_json')
+order by column_name;
+
+select proname
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and proname in ('create_organization_with_website', 'claim_next_background_jobs')
+order by proname;
 ```
+
+> **Status note:** All 14 migration files (`0001`–`0014`) exist under `supabase/migrations/`. Read-only application status on live Supabase project `epiobgacfncksxaaszjh` must be verified directly in Supabase SQL Editor (`supabase_migrations.schema_migrations` or the query above) — never blindly reapply migrations without checking first. `Dashboard` remains backwards-compatible via `0001` column fallback even if `0010` website verification columns are pending.
 
 If you just applied migrations and PostgREST still reports a stale schema cache, run:
 
