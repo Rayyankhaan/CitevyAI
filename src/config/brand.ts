@@ -1,3 +1,5 @@
+import { PRODUCTION_APP_URL, normalizeAppOrigin } from '../lib/appUrl';
+
 export const BRAND = {
   name: 'Citevy AI',
   wordmark: 'Citevy',
@@ -9,11 +11,11 @@ export const BRAND = {
     'Autonomous Search Growth Platform across Google Search, AI Answer Engines, and Local SEO.',
   longDescription:
     'Citevy AI is The AI Visibility & Search Autopilot. Unify technical SEO, AEO, GEO, AIO, Local SEO, competitor intelligence, content studio, and governed AutoPilot execution in one workspace.',
-  domain: 'citevy.ai',
-  appUrl: process.env.NEXT_PUBLIC_APP_URL || 'https://citevy.ai',
+  domain: 'citevyai.vercel.app',
+  appUrl: normalizeAppOrigin(process.env.NEXT_PUBLIC_APP_URL) || PRODUCTION_APP_URL,
   supportEmail: 'support@citevy.ai',
   previewUserEmail: 'preview@citevy.ai',
-  crawlerUserAgent: 'CitevyBot/1.0 (+https://citevy.ai/crawler)',
+  crawlerUserAgent: 'CitevyBot/1.0 (+https://citevyai.vercel.app/crawler)',
   autopilotUserAgent: 'Citevy-AutoPilot/1.0',
   integrationCheckUserAgent: 'Citevy-IntegrationCheck/1.0',
   legalNotice: '© 2026 Citevy AI. All rights reserved.',

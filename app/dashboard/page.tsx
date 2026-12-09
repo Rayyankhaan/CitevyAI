@@ -48,18 +48,26 @@ export default async function DashboardPage({
 
   const workspace = await loadDashboardWorkspace({ allowSamplePreview });
 
+  const initialSection: NavSectionId =
+    params.section && VALID_SECTIONS.has(params.section as NavSectionId)
+      ? (params.section as NavSectionId)
+      : 'overview';
+
   if (!workspace) {
-    redirect('/auth?next=/dashboard');
+    const nextSearch = new URLSearchParams();
+    if (params.section && VALID_SECTIONS.has(params.section as NavSectionId)) {
+      nextSearch.set('section', params.section);
+    }
+    if (params.site) {
+      nextSearch.set('site', params.site);
+    }
+    const nextPath = nextSearch.toString() ? `/dashboard?${nextSearch.toString()}` : '/dashboard';
+    redirect(`/auth?next=${encodeURIComponent(nextPath)}`);
   }
 
   if (workspace.needsOnboarding) {
     redirect('/onboarding');
   }
-
-  const initialSection: NavSectionId =
-    params.section && VALID_SECTIONS.has(params.section as NavSectionId)
-      ? (params.section as NavSectionId)
-      : 'overview';
 
   return (
     <DashboardShell

@@ -261,7 +261,7 @@ Citevy AI is designed for deployment on Vercel.
 7. Deploy the application.
 8. Run production smoke tests.
 
-**Live Project:** https://rankpilotai-mu.vercel.app
+**Live Project:** https://citevyai.vercel.app
 
 ---
 

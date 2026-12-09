@@ -1,6 +1,6 @@
 # Citevy AI — Production Deployment & Onboarding Setup Guide
 
-This guide documents the exact Supabase PostgreSQL setup, Vercel environment variables, authentication URLs, verification queries, and onboarding troubleshooting steps for **Citevy AI** (`https://rankpilotai-mu.vercel.app`).
+This guide documents the exact Supabase PostgreSQL setup, Vercel environment variables, authentication URLs, verification queries, and onboarding troubleshooting steps for **Citevy AI** (`https://citevyai.vercel.app`).
 
 ---
 
@@ -16,8 +16,8 @@ Configure these in **Vercel Project Settings -> Environment Variables** (for Pro
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Public (Browser + Server) | **Required** | Valid `https://...` URL | Supabase Dashboard -> **Project Settings -> Data API** (Project URL) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public (Browser + Server) | **Required** | Min 20 chars (anon / publishable key) | Supabase Dashboard -> **Project Settings -> API Keys** (`anon` / `public` key) |
-| `NEXT_PUBLIC_APP_URL` | Public (Browser + Server) | Recommended | Full URL (`https://rankpilotai-mu.vercel.app`) | Your deployed Vercel domain |
-| `APP_URL` | **Server-side only** | Recommended | Full URL (`https://rankpilotai-mu.vercel.app`) | Your deployed Vercel domain |
+| `NEXT_PUBLIC_APP_URL` | Public (Browser + Server) | Recommended | Full URL (`https://citevyai.vercel.app`) | Your deployed Vercel domain |
+| `APP_URL` | **Server-side only** | Recommended | Full URL (`https://citevyai.vercel.app`) | Your deployed Vercel domain |
 
 ### B. Core Server-Side Configuration (Never expose to browser)
 
@@ -57,18 +57,19 @@ In **Supabase Dashboard -> Authentication -> URL Configuration**:
 
 1. **Site URL**:
    ```
-   https://rankpilotai-mu.vercel.app
+   https://citevyai.vercel.app
    ```
 2. **Redirect URLs** (add all of the following):
    ```
-   https://rankpilotai-mu.vercel.app/auth/callback
-   https://rankpilotai-mu.vercel.app/**
+   https://citevyai.vercel.app/auth/callback
+   https://citevyai.vercel.app/**
    http://localhost:3000/auth/callback
+   http://localhost:3000/**
    ```
-3. If using Google Sign-In via Supabase Auth, ensure the Supabase callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) is registered in your Google OAuth Client authorized redirect URIs.
+3. If using Google Sign-In via Supabase Auth, ensure the Supabase callback URL (`https://epiobgacfncksxaaszjh.supabase.co/auth/v1/callback`) is registered in your Google OAuth Client authorized redirect URIs, and `https://citevyai.vercel.app` is listed in Authorized JavaScript origins.
 4. For Phase 5 Google Search Console / GA4 / GBP workspace integrations, also add:
    ```
-   https://rankpilotai-mu.vercel.app/api/google/oauth/callback
+   https://citevyai.vercel.app/api/google/oauth/callback
    http://localhost:3000/api/google/oauth/callback
    ```
 
@@ -150,7 +151,7 @@ notify pgrst, 'reload schema';
 After deploying on Vercel (or running locally), request:
 
 ```bash
-curl -s https://rankpilotai-mu.vercel.app/api/health
+curl -s https://citevyai.vercel.app/api/health
 ```
 
 Confirm:

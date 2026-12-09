@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { resolveServerAppOrigin } from '@/src/lib/appUrl';
 import { getServerEnv } from '@/src/lib/env';
 import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { requireWebsiteAccess } from '@/src/server/authContext';
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
     expires_at: expiresAt,
   });
 
-  const redirectUri = `${env.APP_URL || request.nextUrl.origin}/api/google/oauth/callback`;
+  const redirectUri = `${resolveServerAppOrigin(request)}/api/google/oauth/callback`;
   const authUrl = buildGoogleOAuthUrl({
     clientId: env.GOOGLE_CLIENT_ID,
     redirectUri,

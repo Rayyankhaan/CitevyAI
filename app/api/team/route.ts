@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { resolveServerAppOrigin } from '@/src/lib/appUrl';
 import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { requireOrgAccess } from '@/src/server/authContext';
 import { createTeamInvitation, listTeamAndInvitations } from '@/src/server/agency/teamService';
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     actorUserId: access.ctx.user.id,
     invitedEmail: parsed.data.email,
     role: parsed.data.role,
-    appOrigin: request.nextUrl.origin,
+    appOrigin: resolveServerAppOrigin(request),
   });
 
   if (!res.ok) {

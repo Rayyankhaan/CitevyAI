@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveServerAppOrigin, sanitizeNextPath } from '@/src/lib/appUrl';
 import { getServerEnv } from '@/src/lib/env';
 import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { requireAuthenticatedSession } from '@/src/server/authContext';
@@ -19,9 +20,11 @@ export async function GET(request: NextRequest) {
   const rawState = request.nextUrl.searchParams.get('state') ?? '';
   const oauthErr = request.nextUrl.searchParams.get('error');
 
+  const appOrigin = resolveServerAppOrigin(request);
+
   if (oauthErr) {
     return NextResponse.redirect(
-      new URL(`/dashboard?section=integrations&oauth_error=${encodeURIComponent(oauthErr)}`, request.nextUrl.origin)
+      new URL(`/dashboard?section=integrations&oauth_error=${encodeURIComponent(oauthErr)}`, appOrigin)
     );
   }
 
@@ -70,7 +73,7 @@ export async function GET(request: NextRequest) {
     .eq('id', stateRow.id);
 
   const service = stateRow.service as GoogleServiceId;
-  const redirectUri = `${env.APP_URL || request.nextUrl.origin}/api/google/oauth/callback`;
+  const redirectUri = `${appOrigin}/api/google/oauth/callback`;
 
   try {
     const tokens = await exchangeGoogleCodeForTokens({
@@ -155,16 +158,15 @@ export async function GET(request: NextRequest) {
     );
 
     const rawPath = String(stateRow.return_path || '/dashboard?section=integrations');
-    const safePath =
-      rawPath.startsWith('/dashboard') && !rawPath.startsWith('//')
-        ? rawPath
-        : '/dashboard?section=integrations';
-    const url = new URL(safePath, request.nextUrl.origin);
+    const safePath = rawPath.startsWith('/dashboard')
+      ? sanitizeNextPath(rawPath, '/dashboard?section=integrations')
+      : '/dashboard?section=integrations';
+    const url = new URL(safePath, appOrigin);
     url.searchParams.set('google_connected', service);
     return NextResponse.redirect(url);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Google OAuth callback error';
-    const url = new URL('/dashboard?section=integrations', request.nextUrl.origin);
+    const url = new URL('/dashboard?section=integrations', appOrigin);
     url.searchParams.set('oauth_error', msg);
     return NextResponse.redirect(url);
   }

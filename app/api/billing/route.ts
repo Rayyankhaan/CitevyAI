@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { resolveServerAppOrigin } from '@/src/lib/appUrl';
 import { createSupabaseAdminClient } from '@/src/lib/supabase/server';
 import { requireOrgAccess } from '@/src/server/authContext';
 import {
@@ -87,6 +88,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const appOrigin = resolveServerAppOrigin(request);
+
   if (d.action === 'start_checkout') {
     const res = await initiatePaidCheckout({
       adminClient,
@@ -96,7 +99,7 @@ export async function POST(request: NextRequest) {
       billingCycle: d.billingCycle,
       currency: d.currency,
       preferredProvider: d.provider,
-      appOrigin: request.nextUrl.origin,
+      appOrigin,
     });
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: res.statusCode });
@@ -152,7 +155,7 @@ export async function POST(request: NextRequest) {
   const portal = await openStripePortalForOrg({
     adminClient,
     organizationId: d.organizationId,
-    returnUrl: `${request.nextUrl.origin}/dashboard?section=billing`,
+    returnUrl: `${appOrigin}/dashboard?section=billing`,
   });
   if (!portal.ok) {
     return NextResponse.json({ error: portal.error }, { status: portal.statusCode });

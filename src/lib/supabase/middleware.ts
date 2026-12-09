@@ -1,18 +1,55 @@
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import {
+  resolvePostAuthDestination,
+  resolveServerAppOrigin,
+  sanitizeNextPath,
+} from '@/src/lib/appUrl';
+import { getUserOnboardingStatus } from '@/src/server/onboardingStatus';
 import { getPublicEnv, isSupabasePublicConfigured } from '../env';
 
+function redirectWithCookies(
+  targetPathAndQuery: string,
+  appOrigin: string,
+  sourceResponse: NextResponse
+): NextResponse {
+  const redirectUrl = new URL(targetPathAndQuery, appOrigin);
+  const redirectResponse = NextResponse.redirect(redirectUrl);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
+  });
+  return redirectResponse;
+}
+
 export async function updateSessionAndProtectRoutes(request: NextRequest) {
-  const response = NextResponse.next({ request });
+  let response = NextResponse.next({ request });
+
+  const pathname = request.nextUrl.pathname;
+  const search = request.nextUrl.search;
+
+  // Never intercept API endpoints or the OAuth callback endpoint with page redirects
+  if (pathname.startsWith('/api/') || pathname.startsWith('/auth/callback')) {
+    return response;
+  }
+
+  const isDashboardRoute = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
+  const isOnboardingRoute = pathname === '/onboarding' || pathname.startsWith('/onboarding/');
+  const isAuthRoute = pathname === '/auth';
+  const isSamplePreview = request.nextUrl.searchParams.get('preview') === 'sample';
+  const appOrigin = resolveServerAppOrigin(request);
 
   if (!isSupabasePublicConfigured()) {
-    // Even without Supabase configured, require explicit ?preview=sample for unauthenticated dashboard preview
-    const pathname = request.nextUrl.pathname;
-    const isSamplePreview = request.nextUrl.searchParams.get('preview') === 'sample';
-    if (pathname.startsWith('/dashboard') && !isSamplePreview) {
-      const authUrl = new URL('/auth', request.url);
-      authUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(authUrl);
+    if ((isDashboardRoute || isOnboardingRoute) && !isSamplePreview) {
+      const nextTarget = sanitizeNextPath(
+        `${pathname}${search}`,
+        isOnboardingRoute ? '/onboarding' : '/dashboard'
+      );
+      const authUrl = new URL('/auth', appOrigin);
+      if (isOnboardingRoute) {
+        authUrl.searchParams.set('mode', 'signup');
+      }
+      authUrl.searchParams.set('next', nextTarget);
+      return redirectWithCookies(`${authUrl.pathname}${authUrl.search}`, appOrigin, response);
     }
     return response;
   }
@@ -26,11 +63,14 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
+        setAll(cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) {
+          cookiesToSet.forEach(({ name, value }) => {
+            request.cookies.set(name, value);
+          });
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
         },
       },
     }
@@ -38,21 +78,55 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
 
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const isSamplePreview = request.nextUrl.searchParams.get('preview') === 'sample';
+  const isAuthenticated = Boolean(user && !authError);
 
-  if (pathname.startsWith('/dashboard') && !user && !isSamplePreview) {
-    const authUrl = new URL('/auth', request.url);
-    authUrl.searchParams.set('next', pathname);
-    return NextResponse.redirect(authUrl);
+  if (!isAuthenticated) {
+    if ((isDashboardRoute || isOnboardingRoute) && !isSamplePreview) {
+      const nextTarget = sanitizeNextPath(
+        `${pathname}${search}`,
+        isOnboardingRoute ? '/onboarding' : '/dashboard'
+      );
+      const authUrl = new URL('/auth', appOrigin);
+      if (isOnboardingRoute) {
+        authUrl.searchParams.set('mode', 'signup');
+      }
+      authUrl.searchParams.set('next', nextTarget);
+      return redirectWithCookies(`${authUrl.pathname}${authUrl.search}`, appOrigin, response);
+    }
+    return response;
   }
 
-  if (pathname.startsWith('/onboarding') && !user && !isSamplePreview) {
-    const authUrl = new URL('/auth', request.url);
-    authUrl.searchParams.set('next', pathname);
-    return NextResponse.redirect(authUrl);
+  // Authenticated user routing guards (avoid DB checks on unrelated public routes)
+  if (isAuthRoute || (isDashboardRoute && !isSamplePreview) || (isOnboardingRoute && !isSamplePreview)) {
+    const onboardingStatus = await getUserOnboardingStatus(supabase, user!.id);
+
+    if (isAuthRoute) {
+      const rawNext = request.nextUrl.searchParams.get('next');
+      const destination = onboardingStatus.checked
+        ? resolvePostAuthDestination({
+            rawNext,
+            onboardingComplete: onboardingStatus.onboardingComplete,
+            allowExplicitAddMode: true,
+          })
+        : sanitizeNextPath(rawNext, '/dashboard');
+      return redirectWithCookies(destination, appOrigin, response);
+    }
+
+    if (isDashboardRoute && onboardingStatus.checked && !onboardingStatus.onboardingComplete) {
+      return redirectWithCookies('/onboarding', appOrigin, response);
+    }
+
+    if (isOnboardingRoute && onboardingStatus.checked && onboardingStatus.onboardingComplete) {
+      const hasExplicitAdd =
+        request.nextUrl.searchParams.get('add') === '1' ||
+        request.nextUrl.searchParams.has('domain');
+      if (!hasExplicitAdd) {
+        return redirectWithCookies('/dashboard', appOrigin, response);
+      }
+    }
   }
 
   return response;

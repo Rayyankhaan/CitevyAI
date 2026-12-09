@@ -1,56 +1,98 @@
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
-import { isSupabasePublicConfigured } from '@/src/lib/env';
-import { createSupabaseServerClient } from '@/src/lib/supabase/server';
+import {
+  resolvePostAuthDestination,
+  resolveServerAppOrigin,
+  sanitizeNextPath,
+} from '@/src/lib/appUrl';
+import { getPublicEnv, isSupabasePublicConfigured } from '@/src/lib/env';
 import { serverLog } from '@/src/server/logger';
-
-function sanitizeNextPath(rawNext: string | null): string {
-  if (!rawNext) return '/dashboard';
-  const trimmed = rawNext.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('://')) {
-    return '/dashboard';
-  }
-  return trimmed;
-}
+import { getUserOnboardingStatus } from '@/src/server/onboardingStatus';
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const appOrigin = resolveServerAppOrigin(request);
   const code = searchParams.get('code');
-  const nextPath = sanitizeNextPath(searchParams.get('next'));
+  const oauthProviderError = searchParams.get('error');
+  const rawNext = searchParams.get('next');
+
+  if (oauthProviderError) {
+    serverLog('warn', 'auth.oauth_provider_returned_error', {
+      error: oauthProviderError,
+      description: searchParams.get('error_description') ?? undefined,
+    });
+    return NextResponse.redirect(new URL('/auth?error=oauth_provider_error', appOrigin));
+  }
 
   if (!isSupabasePublicConfigured()) {
-    return NextResponse.redirect(`${origin}/auth?error=supabase_not_configured`);
+    return NextResponse.redirect(new URL('/auth?error=supabase_not_configured', appOrigin));
   }
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/auth?error=missing_oauth_code`);
+    return NextResponse.redirect(new URL('/auth?error=missing_oauth_code', appOrigin));
   }
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return NextResponse.redirect(`${origin}/auth?error=supabase_unavailable`);
-  }
+  const pub = getPublicEnv();
+  const cookieJar = new Map<string, string>(
+    request.cookies.getAll().map((cookie) => [cookie.name, cookie.value])
+  );
+  const cookiesToApply: Array<{ name: string; value: string; options?: CookieOptions }> = [];
 
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error || !data.user) {
-    serverLog('warn', 'auth.oauth_callback_failed', {
-      message: error?.message ?? 'No user returned from exchangeCodeForSession',
-    });
-    return NextResponse.redirect(`${origin}/auth?error=oauth_exchange_failed`);
-  }
-
-  // Send brand-new users without an organization directly to onboarding
-  if (nextPath === '/dashboard') {
-    const { data: memberships } = await supabase
-      .from('organization_members')
-      .select('id')
-      .eq('user_id', data.user.id)
-      .eq('status', 'active')
-      .limit(1);
-
-    if (!memberships || memberships.length === 0) {
-      return NextResponse.redirect(`${origin}/onboarding`);
+  const supabase = createServerClient(
+    pub.NEXT_PUBLIC_SUPABASE_URL,
+    pub.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    {
+      cookies: {
+        getAll() {
+          return Array.from(cookieJar.entries()).map(([name, value]) => ({ name, value }));
+        },
+        setAll(cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            if (value === '') {
+              cookieJar.delete(name);
+            } else {
+              cookieJar.set(name, value);
+            }
+            cookiesToApply.push({ name, value, options });
+          });
+        },
+      },
     }
-  }
+  );
 
-  return NextResponse.redirect(`${origin}${nextPath}`);
+  const applyPendingCookies = (res: NextResponse): NextResponse => {
+    cookiesToApply.forEach(({ name, value, options }) => {
+      res.cookies.set(name, value, options);
+    });
+    return res;
+  };
+
+  try {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error || !data.user) {
+      serverLog('warn', 'auth.oauth_callback_failed', {
+        message: error?.message ?? 'No user returned from exchangeCodeForSession',
+      });
+      return applyPendingCookies(
+        NextResponse.redirect(new URL('/auth?error=oauth_exchange_failed', appOrigin))
+      );
+    }
+
+    const onboardingStatus = await getUserOnboardingStatus(supabase, data.user.id);
+    const destination = onboardingStatus.checked
+      ? resolvePostAuthDestination({
+          rawNext,
+          onboardingComplete: onboardingStatus.onboardingComplete,
+          allowExplicitAddMode: true,
+        })
+      : sanitizeNextPath(rawNext, '/dashboard');
+
+    return applyPendingCookies(NextResponse.redirect(new URL(destination, appOrigin)));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected OAuth callback error';
+    serverLog('error', 'auth.oauth_callback_exception', { message });
+    return applyPendingCookies(
+      NextResponse.redirect(new URL('/auth?error=oauth_exchange_failed', appOrigin))
+    );
+  }
 }

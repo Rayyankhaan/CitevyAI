@@ -25,7 +25,7 @@ const VALID_PAYLOAD = {
 };
 
 function makeOnboardingRequest(body: unknown) {
-  return new NextRequest('https://rankpilotai-mu.vercel.app/api/onboarding', {
+  return new NextRequest('https://citevyai.vercel.app/api/onboarding', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -358,7 +358,7 @@ describe('Onboarding Diagnostics, RPC Error Handling & Environment Health', () =
 
   it('reports secret-free env diagnostics on /api/health and isolates malformed optional variables', async () => {
     stubConfiguredSupabaseEnv();
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'rankpilotai-mu.vercel.app'); // missing https://
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'citevyai.vercel.app'); // missing https://
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_server_only_key_value_1234567890');
     vi.stubEnv('GEMINI_API_KEY', 'AIzaSyTestSecretGeminiKeyValue123456');
     vi.stubEnv('INTEGRATION_ENCRYPTION_KEY', '0123456789abcdef0123456789abcdef');

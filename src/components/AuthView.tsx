@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { isSupabasePublicConfigured } from '../lib/env';
+import { buildClientOAuthCallbackUrl, sanitizeNextPath } from '../lib/appUrl';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
 import { authCredentialsSchema } from '../lib/validation/schemas';
 import { BRAND } from '../config/brand';
@@ -33,7 +34,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [errorMsg, setErrorMsg] = useState(initialError);
   const [successMsg, setSuccessMsg] = useState('');
 
-  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/dashboard';
+  const safeNext = sanitizeNextPath(nextPath, '/dashboard');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +80,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
         router.replace(safeNext);
         router.refresh();
       } else {
-        const redirectTarget = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}`;
+        const redirectTarget = buildClientOAuthCallbackUrl('/onboarding');
         const { data, error } = await supabase.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
@@ -127,7 +128,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
 
     setLoading(true);
-    const redirectTarget = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    const redirectTarget = buildClientOAuthCallbackUrl(safeNext);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

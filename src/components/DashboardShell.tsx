@@ -447,7 +447,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
               router.push('/auth?mode=signup&next=/onboarding');
               return;
             }
-            router.push('/onboarding');
+            router.push('/onboarding?add=1');
           }}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -769,7 +769,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   router.push('/auth?mode=signup&next=/onboarding');
                   return;
                 }
-                router.push('/onboarding');
+                router.push('/onboarding?add=1');
               }}
               onNotify={showToast}
             />
